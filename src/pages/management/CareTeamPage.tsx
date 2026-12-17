@@ -1,14 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowRightLeft, ChevronLeft, ChevronRight, Search, UserPlus, UsersRound } from 'lucide-react';
+import { ArrowRightLeft, ChevronLeft, ChevronRight, IdCard, Search, UserPlus, UsersRound } from 'lucide-react';
+import { UnitPicker } from '@/components/forms/UnitPicker';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState, ErrorState, LoadingBlock, Notice } from '@/components/ui/feedback';
 import { Field, Input, Select, Textarea, fieldA11y } from '@/components/ui/form';
 import { PageHeader } from '@/components/ui/page';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useAsync } from '@/hooks/useAsync';
-import { careTeamService, type CareTeamPatient, type ProfessionalOption } from '@/services/care-team-service';
+import { careTeamService, type CareTeamPatient, type PatientRegistration, type ProfessionalOption } from '@/services/care-team-service';
+import { compact, errorText } from '@/services/prontuario-service';
 import { formatDate } from '@/utils/format';
 
 const PAGE_SIZE = 20;
@@ -22,6 +25,9 @@ export function CareTeamPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<CareTeamPatient | null>(null);
+  const [editing, setEditing] = useState<CareTeamPatient | null>(null);
+  // Só a gestão altera dados de contato; o admin continua só com as transferências.
+  const canEditRegistration = useAuth().user?.role === 'gestor';
 
   // Espera a pessoa parar de digitar antes de buscar.
   useEffect(() => {
@@ -41,7 +47,11 @@ export function CareTeamPage() {
       <PageHeader
         crumbs={[{ label: 'Gestão da rede' }, { label: 'Pacientes' }]}
         title="Pacientes ativos"
-        description="Veja quem atende cada paciente e transfira o atendimento para outro profissional. Aqui aparecem só nome e idade, nenhum dado de saúde. Cada transferência fica registrada e o paciente pode ver."
+        description={
+          canEditRegistration
+            ? 'Veja quem atende cada paciente, transfira o atendimento e mantenha os dados de contato e a unidade de referência em dia. Nenhum dado de saúde aparece aqui. Cada alteração fica registrada e o paciente pode ver.'
+            : 'Veja quem atende cada paciente e transfira o atendimento para outro profissional. Aqui aparecem só nome e idade, nenhum dado de saúde. Cada transferência fica registrada e o paciente pode ver.'
+        }
       />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -106,6 +116,13 @@ export function CareTeamPage() {
                     </Badge>
                   )}
                 </div>
+                <div className="flex flex-wrap gap-2">
+                {canEditRegistration && (
+                  <Button variant="ghost" size="sm" onClick={() => setEditing(p)} icon={<IdCard className="size-4" aria-hidden />}>
+                    Dados de contato
+                    <span className="sr-only"> de {p.fullName}</span>
+                  </Button>
+                )}
                 <Button
                   variant="secondary"
                   size="sm"
@@ -115,6 +132,7 @@ export function CareTeamPage() {
                   {p.professionals.length ? 'Transferir' : 'Atribuir profissional'}
                   <span className="sr-only"> {p.fullName}</span>
                 </Button>
+                </div>
               </li>
             ))}
           </ul>
@@ -134,6 +152,8 @@ export function CareTeamPage() {
           )}
         </>
       )}
+
+      {editing && <RegistrationDialog patient={editing} onClose={() => setEditing(null)} />}
 
       {selected && (
         <TransferDialog
@@ -284,6 +304,197 @@ function TransferDialog({
           </p>
         )}
       </form>
+    </Dialog>
+  );
+}
+
+type RegistrationForm = {
+  phone: string;
+  referenceUnitId: string;
+  street: string;
+  number: string;
+  complement: string;
+  district: string;
+  city: string;
+  state: string;
+  zipCode: string;
+  contactName: string;
+  contactRelationship: string;
+  contactPhone: string;
+  reason: string;
+};
+
+function toForm(r: PatientRegistration): RegistrationForm {
+  return {
+    phone: r.phone ?? '',
+    referenceUnitId: r.referenceUnit?.id ?? '',
+    street: r.address?.street ?? '',
+    number: r.address?.number ?? '',
+    complement: r.address?.complement ?? '',
+    district: r.address?.district ?? '',
+    city: r.address?.city ?? '',
+    state: r.address?.state ?? '',
+    zipCode: r.address?.zipCode ?? '',
+    contactName: r.emergencyContact?.name ?? '',
+    contactRelationship: r.emergencyContact?.relationship ?? '',
+    contactPhone: r.emergencyContact?.phone ?? '',
+    reason: '',
+  };
+}
+
+/** Dados de contato e unidade de referência: só o perfil gestor. Identificação e dados de saúde ficam de fora. */
+function RegistrationDialog({ patient, onClose }: { patient: CareTeamPatient; onClose: () => void }) {
+  const toast = useToast();
+  const loaded = useAsync(() => careTeamService.registration(patient.patientId), [patient.patientId]);
+  const [v, setV] = useState<RegistrationForm | null>(null);
+  const [errors, setErrors] = useState<Partial<Record<keyof RegistrationForm, string>>>({});
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (loaded.data) setV(toForm(loaded.data));
+  }, [loaded.data]);
+
+  const set = (k: keyof RegistrationForm) => (e: { target: { value: string } }) => setV((f) => (f ? { ...f, [k]: e.target.value } : f));
+
+  async function submit(ev: FormEvent) {
+    ev.preventDefault();
+    if (!v || !loaded.data) return;
+    const e: typeof errors = {};
+    const hasAddress = [v.street, v.number, v.complement, v.district, v.city, v.state, v.zipCode].some((x) => x.trim());
+    const hasContact = [v.contactName, v.contactRelationship, v.contactPhone].some((x) => x.trim());
+    if (v.phone.trim() && v.phone.replace(/\D/g, '').length < 10) e.phone = 'Informe o telefone com DDD.';
+    if (hasAddress) {
+      if (!v.street.trim()) e.street = 'Informe o logradouro.';
+      if (!v.city.trim()) e.city = 'Informe o município.';
+      if (!/^[A-Za-z]{2}$/.test(v.state.trim())) e.state = 'Use a sigla da UF.';
+      if (v.zipCode.trim() && !/^\d{5}-?\d{3}$/.test(v.zipCode.trim())) e.zipCode = 'CEP inválido.';
+    }
+    if (hasContact) {
+      if (!v.contactName.trim()) e.contactName = 'Informe o nome do contato.';
+      if (!v.contactPhone.trim()) e.contactPhone = 'Informe o telefone do contato.';
+    }
+    if (v.reason.trim().length < 5) e.reason = 'Conte em poucas palavras por que o cadastro mudou.';
+    setErrors(e);
+    setApiError(null);
+    if (Object.keys(e).length) return;
+
+    setSaving(true);
+    try {
+      await careTeamService.updateRegistration(
+        patient.patientId,
+        compact({
+          phone: v.phone,
+          referenceUnitId: v.referenceUnitId,
+          address: hasAddress
+            ? compact({ street: v.street, number: v.number, complement: v.complement, district: v.district, city: v.city, state: v.state.toUpperCase(), zipCode: v.zipCode })
+            : undefined,
+          emergencyContact: hasContact ? compact({ name: v.contactName, relationship: v.contactRelationship, phone: v.contactPhone }) : undefined,
+          expectedUpdatedAt: loaded.data.updatedAt,
+          reason: v.reason,
+        }),
+      );
+      toast.success('Cadastro atualizado.', `Os dados de contato de ${patient.fullName} foram salvos.`);
+      onClose();
+    } catch (err) {
+      setApiError(errorText(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const text = (k: keyof RegistrationForm, label: string, opts: { hint?: string; className?: string; maxLength?: number } = {}) => (
+    <Field id={`reg-${k}`} label={label} optional hint={opts.hint} error={errors[k]} className={opts.className}>
+      <Input {...fieldA11y(`reg-${k}`, errors[k], !!opts.hint)} maxLength={opts.maxLength} value={v?.[k] ?? ''} onChange={set(k)} />
+    </Field>
+  );
+
+  return (
+    <Dialog
+      open
+      size="lg"
+      onOpenChange={(o) => !o && onClose()}
+      title="Dados de contato"
+      description={patient.fullName}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" form="registration-form" loading={saving} disabled={!v}>
+            Salvar alterações
+          </Button>
+        </>
+      }
+    >
+      {loaded.loading || (!v && !loaded.error) ? (
+        <LoadingBlock rows={3} label="Carregando cadastro" />
+      ) : loaded.error ? (
+        <ErrorState message={loaded.error} onRetry={loaded.retry} />
+      ) : (
+        <form id="registration-form" onSubmit={submit} noValidate className="flex flex-col gap-6">
+          {apiError && (
+            <Notice tone="danger" title="Não foi possível salvar" live>
+              {apiError}
+            </Notice>
+          )}
+          <p className="text-sm text-muted">
+            Nome, CPF, Cartão SUS, nascimento e e-mail não aparecem aqui e só podem ser alterados pelo próprio paciente.
+            {loaded.data?.updatedAt && ` Última atualização em ${formatDate(loaded.data.updatedAt)}.`}
+          </p>
+
+          <fieldset className="flex flex-col gap-4">
+            <legend className="mb-3 text-base font-bold">Unidade de referência</legend>
+            <Field id="reg-unit" label="Unidade de saúde" optional>
+              <UnitPicker
+                id="reg-unit"
+                value={v?.referenceUnitId ?? ''}
+                valueName={loaded.data?.referenceUnit?.name}
+                onChange={(id) => setV((f) => (f ? { ...f, referenceUnitId: id } : f))}
+              />
+            </Field>
+          </fieldset>
+
+          <fieldset className="flex flex-col gap-4">
+            <legend className="mb-3 text-base font-bold">Contato e endereço</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {text('phone', 'Telefone', { hint: 'Com DDD' })}
+              {text('zipCode', 'CEP', { maxLength: 9 })}
+              {text('street', 'Logradouro', { className: 'sm:col-span-2', maxLength: 160 })}
+              {text('number', 'Número', { maxLength: 20 })}
+              {text('complement', 'Complemento', { maxLength: 80 })}
+              {text('district', 'Bairro', { maxLength: 120 })}
+              {text('city', 'Município', { maxLength: 120 })}
+              {text('state', 'UF', { hint: 'Exemplo: PE', maxLength: 2 })}
+            </div>
+          </fieldset>
+
+          <fieldset className="flex flex-col gap-4">
+            <legend className="mb-3 text-base font-bold">Contato de emergência</legend>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {text('contactName', 'Nome', { maxLength: 160 })}
+              {text('contactRelationship', 'Parentesco', { maxLength: 60 })}
+              {text('contactPhone', 'Telefone')}
+            </div>
+          </fieldset>
+
+          <Field
+            id="reg-reason"
+            label="Motivo da alteração"
+            error={errors.reason}
+            hint="Fica no registro de acessos, que o paciente pode ver. Não escreva informação de saúde."
+          >
+            <Textarea
+              rows={2}
+              maxLength={300}
+              value={v?.reason ?? ''}
+              onChange={set('reason')}
+              placeholder="Ex.: Paciente mudou de bairro e passou a ser atendido na USF Santo Amaro"
+              {...fieldA11y('reg-reason', errors.reason, true)}
+            />
+          </Field>
+        </form>
+      )}
     </Dialog>
   );
 }

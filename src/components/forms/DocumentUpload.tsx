@@ -2,13 +2,17 @@ import { useRef, useState, type DragEvent } from 'react';
 import { CheckCircle2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/contexts/ToastContext';
-import { healthRecordService } from '@/services/health-record-service';
+import { errorText, prontuarioService } from '@/services/prontuario-service';
 import { cn } from '@/utils/format';
 
 const ACCEPT = ['application/pdf', 'image/jpeg', 'image/png'];
+const MAX_BYTES = 10 * 1024 * 1024;
+const today = () => new Date().toISOString().slice(0, 10);
+/** Nome do arquivo sem extensão, como título do registro. */
+const titleOf = (name: string) => (name.replace(/\.[^.]+$/, '').trim() || 'Documento').slice(0, 200);
 
-/** Envio simulado de documento: nada sai do navegador. */
-export function DocumentUpload({ patientId, onUploaded, autoFocus }: { patientId: string; onUploaded: () => void; autoFocus?: boolean }) {
+/** Envia um documento do paciente ao prontuário (API). Fica como “Informado por você”. */
+export function DocumentUpload({ onUploaded, autoFocus }: { onUploaded: () => void; autoFocus?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const toast = useToast();
   const [state, setState] = useState<{ status: 'idle' | 'loading' | 'done'; name?: string; error?: string }>({ status: 'idle' });
@@ -20,14 +24,18 @@ export function DocumentUpload({ patientId, onUploaded, autoFocus }: { patientId
       setState({ status: 'idle', error: 'Envie um arquivo PDF, JPG ou PNG.' });
       return;
     }
+    if (file.size > MAX_BYTES) {
+      setState({ status: 'idle', error: 'O arquivo tem mais de 10 MB.' });
+      return;
+    }
     setState({ status: 'loading', name: file.name });
     try {
-      await healthRecordService.uploadDocument(patientId, { name: file.name, size: file.size });
+      await prontuarioService.uploadDocument('me', { title: titleOf(file.name), eventDate: today(), eventDatePrecision: 'DIA' }, 'EXAME', file);
       setState({ status: 'done', name: file.name });
       toast.success('Documento enviado.', 'Ele aparece no seu histórico como “Informado por você”.');
       onUploaded();
     } catch (e) {
-      setState({ status: 'idle', error: e instanceof Error ? e.message : 'Não foi possível enviar.' });
+      setState({ status: 'idle', error: errorText(e) });
     }
   };
 
@@ -63,7 +71,7 @@ export function DocumentUpload({ patientId, onUploaded, autoFocus }: { patientId
       )}
       {state.status === 'done' && (
         <p role="status" className="flex items-center gap-2 text-[15px] text-brand-strong">
-          <CheckCircle2 className="size-5" aria-hidden /> <strong>{state.name}</strong> enviado (simulação).
+          <CheckCircle2 className="size-5" aria-hidden /> <strong>{state.name}</strong> enviado.
         </p>
       )}
       {state.error && <p role="alert" className="text-sm text-danger">{state.error}</p>}

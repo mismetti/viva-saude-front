@@ -1,42 +1,64 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus } from 'lucide-react';
-import { VaccinationForm } from '@/components/forms/VaccinationForm';
+import { ChevronRight, Plus } from 'lucide-react';
+import { StatCard } from '@/components/cards/StatCard';
 import { SourceBadge, VerificationBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
 import { ErrorState, LoadingBlock, Notice } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/page';
-import { StatCard } from '@/components/cards/StatCard';
+import { VACCINE_SCHEMES, schemeFor, type VaccineScheme } from '@/config/vaccines';
 import { useUser } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useAsync } from '@/hooks/useAsync';
-import { vaccineSchemes } from '@/data/mock-vaccinations';
-import { healthRecordService } from '@/services/health-record-service';
-import { cn, formatDate } from '@/utils/format';
+import { RecordDetail } from '@/pages/health-record/RecordDetail';
+import { RecordForm } from '@/pages/health-record/RecordForm';
+import { eventDateText, toSource, toVerification } from '@/pages/health-record/record-config';
+import { myRecords, type VaccineDose } from '@/services/my-records-service';
+import { cn, normalize } from '@/utils/format';
 
+interface VaccineCard {
+  key: string;
+  name: string;
+  scheme?: VaccineScheme;
+  doses: VaccineDose[];
+  expected: number;
+}
+
+/** Carteira de vacinação do paciente, a partir do prontuário na API. */
 export function VaccinationsPage() {
   const user = useUser();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [form, setForm] = useState<{ open: boolean; vaccine?: string }>({ open: params.get('novo') === '1' });
-  const { data, loading, error, retry, reload } = useAsync(() => healthRecordService.vaccinations(user.mockId), [user.mockId]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const { data, loading, error, retry, reload } = useAsync(() => myRecords.vaccinations(), []);
 
   useEffect(() => {
     if (params.get('novo')) setParams({}, { replace: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const cards = useMemo(() => {
-    const list = data ?? [];
-    const names = [...new Set([...vaccineSchemes.map((s) => s.vaccine), ...list.map((v) => v.vaccine)])];
-    return names.map((name) => {
-      const scheme = vaccineSchemes.find((s) => s.vaccine === name);
-      const doses = list.filter((v) => v.vaccine === name).sort((a, b) => a.date.localeCompare(b.date));
-      return { name, scheme, doses, expected: Math.max(scheme?.expectedDoses ?? 1, doses.length) };
-    });
+  const cards = useMemo<VaccineCard[]>(() => {
+    const doses = data?.items ?? [];
+    const byKey = new Map<string, VaccineCard>();
+    for (const s of VACCINE_SCHEMES) byKey.set(s.vaccine, { key: s.vaccine, name: s.vaccine, scheme: s, doses: [], expected: s.expectedDoses });
+    for (const d of doses) {
+      const scheme = schemeFor(d.record.title);
+      const key = scheme?.vaccine ?? normalize(d.record.title.trim());
+      const card = byKey.get(key) ?? { key, name: d.record.title.trim(), doses: [], expected: 1 };
+      card.doses.push(d);
+      byKey.set(key, card);
+    }
+    return [...byKey.values()]
+      .map((c) => ({
+        ...c,
+        doses: [...c.doses].sort((a, b) => a.record.eventDate.localeCompare(b.record.eventDate)),
+        expected: Math.max(c.expected, c.doses.length),
+      }))
+      .sort((a, b) => Number(b.doses.length > 0) - Number(a.doses.length > 0));
   }, [data]);
 
-  const latest = data && data.length ? [...data].sort((a, b) => b.date.localeCompare(a.date))[0]!.date : null;
+  const latest = data?.items[0];
+  const withDoses = cards.filter((c) => c.doses.length).length;
 
   return (
     <>
@@ -44,11 +66,16 @@ export function VaccinationsPage() {
         crumbs={[{ label: 'Início', to: '/' }, { label: 'Vacinação' }]}
         title="Carteira de vacinação"
         description="Suas doses organizadas por vacina, com a unidade onde foram aplicadas e a origem de cada registro."
-        actions={<Button size="lg" icon={<Plus className="size-5" aria-hidden />} onClick={() => setForm({ open: true })}>Adicionar registro</Button>}
+        actions={
+          <Button size="lg" icon={<Plus className="size-5" aria-hidden />} onClick={() => setForm({ open: true })}>
+            Adicionar registro
+          </Button>
+        }
       />
 
       <Notice tone="info" title="A ausência de registro não significa necessariamente ausência de vacinação.">
-        Doses antigas ou aplicadas em outros locais podem não ter sido digitalizadas. Se você tem a carteira em papel, leve-a à sua UBS para atualização.
+        {data?.notice ?? 'Doses antigas ou aplicadas em outros locais podem não ter sido digitalizadas.'} Se você tem a carteira em papel, leve-a à
+        sua UBS para atualização.
       </Notice>
 
       {error ? (
@@ -58,28 +85,32 @@ export function VaccinationsPage() {
       ) : (
         <>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
-            <StatCard value={data.length} label="doses registradas" />
-            <StatCard value={cards.filter((c) => c.doses.length).length} label="vacinas diferentes" />
-            <StatCard value={latest ? formatDate(latest) : '—'} label="última aplicação" />
+            <StatCard value={data.items.length} label={data.items.length === 1 ? 'dose registrada' : 'doses registradas'} />
+            <StatCard value={withDoses} label={withDoses === 1 ? 'vacina diferente' : 'vacinas diferentes'} />
+            <StatCard value={latest ? eventDateText(latest.record.eventDate, latest.record.eventDatePrecision) : '—'} label="última aplicação" />
           </div>
 
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))] gap-4">
             {cards.map((c) =>
               c.doses.length === 0 ? (
-                <section key={c.name} className="flex flex-col gap-2.5 rounded-xl border-[1.5px] border-dashed border-line-strong bg-surface p-5 sm:p-6">
+                <section key={c.key} className="flex flex-col gap-2.5 rounded-xl border-[1.5px] border-dashed border-line-strong bg-surface p-5 sm:p-6">
                   <div className="flex items-baseline justify-between gap-3">
                     <h2 className="text-lg font-bold">{c.name}</h2>
                     <span className="text-sm text-muted">sem registro</span>
                   </div>
-                  <p className="text-[15px] leading-relaxed text-muted">Não encontramos doses registradas. Isso pode significar apenas que a dose não foi digitalizada.</p>
+                  <p className="text-[15px] leading-relaxed text-muted">
+                    Não encontramos doses registradas. Isso pode significar apenas que a dose não foi digitalizada.
+                  </p>
                   <Button variant="secondary" className="self-start" onClick={() => setForm({ open: true, vaccine: c.name })}>
                     Informar uma dose
                   </Button>
                 </section>
               ) : (
-                <section key={c.name} aria-labelledby={`v-${c.name}`} className="flex flex-col gap-3.5 rounded-xl border border-line bg-surface p-5 sm:p-6">
+                <section key={c.key} aria-labelledby={`v-${c.key}`} className="flex flex-col gap-3.5 rounded-xl border border-line bg-surface p-5 sm:p-6">
                   <div className="flex items-baseline justify-between gap-3">
-                    <h2 id={`v-${c.name}`} className="text-lg font-bold">{c.name}</h2>
+                    <h2 id={`v-${c.key}`} className="text-lg font-bold">
+                      {c.name}
+                    </h2>
                     <span className="text-right text-sm text-muted">
                       {c.doses.length} de {c.expected} {c.scheme ? `· ${c.scheme.description}` : ''}
                     </span>
@@ -90,18 +121,36 @@ export function VaccinationsPage() {
                     ))}
                   </div>
                   <ul className="flex flex-col">
-                    {c.doses.map((d) => (
-                      <li key={d.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-[#EEF2EF] py-2.5">
-                        <span className="flex flex-col">
-                          <strong className="text-[15px]">{d.dose} · {formatDate(d.date)}</strong>
-                          <span className="text-[13px] text-muted">{d.unitName}{d.lot ? ` · lote ${d.lot}` : ''}</span>
-                        </span>
-                        <span className="flex flex-wrap gap-1.5">
-                          <SourceBadge source={d.source} />
-                          <VerificationBadge value={d.verification} />
-                        </span>
-                      </li>
-                    ))}
+                    {c.doses.map((d) => {
+                      const r = d.record;
+                      const place = r.healthUnitName ?? r.provenance.informationSource;
+                      return (
+                        <li key={r.id} className="border-t border-[#EEF2EF]">
+                          <button
+                            type="button"
+                            onClick={() => setSelected(r.id)}
+                            className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-md py-2.5 text-left hover:bg-canvas"
+                          >
+                            <span className="flex flex-col">
+                              <strong className="text-[15px]">
+                                {d.details.dose ?? 'Dose'} · {eventDateText(r.eventDate, r.eventDatePrecision)}
+                              </strong>
+                              <span className="text-[13px] text-muted">
+                                {c.scheme && normalize(r.title) !== normalize(c.name) ? `${r.title} · ` : ''}
+                                {place ?? 'Local não informado'}
+                                {d.details.lot ? ` · lote ${d.details.lot}` : ''}
+                              </span>
+                            </span>
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              <SourceBadge source={toSource(r.provenance.source)} />
+                              <VerificationBadge value={toVerification(r.provenance.verificationStatus)} />
+                              <ChevronRight className="size-4 text-muted" aria-hidden />
+                              <span className="sr-only">Ver detalhes</span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               ),
@@ -110,22 +159,29 @@ export function VaccinationsPage() {
         </>
       )}
 
-      <Dialog open={form.open} onOpenChange={(o) => setForm({ open: o })} title="Adicionar registro de vacina" description="Fica marcado como “Informado por você” até ser conferido pela UBS.">
-        <VaccinationForm
-          initialVaccine={form.vaccine}
-          onCancel={() => setForm({ open: false })}
-          onSubmit={async (v) => {
-            try {
-              await healthRecordService.addVaccination(user.mockId, v);
-              setForm({ open: false });
-              await reload();
-              toast.success('Registro adicionado.', 'Ele fica como “Informado por você” até ser conferido.');
-            } catch {
-              toast.error('Não foi possível salvar.', 'Tente novamente.');
-            }
-          }}
-        />
-      </Dialog>
+      <RecordDetail
+        target={selected ? { id: selected, category: 'VACINA' } : null}
+        onClose={() => setSelected(null)}
+        patient="me"
+        userId={user.id}
+        professional={false}
+        onChanged={() => void reload()}
+      />
+
+      <RecordForm
+        open={form.open}
+        onOpenChange={(o) => setForm({ open: o })}
+        patient="me"
+        professional={false}
+        initialCategory="VACINA"
+        lockCategory
+        initialTitle={form.vaccine}
+        onSaved={() => {
+          setForm({ open: false });
+          void reload();
+          toast.success('Registro adicionado.', 'Ele fica como “Informado por você” até ser conferido.');
+        }}
+      />
     </>
   );
 }

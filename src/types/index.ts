@@ -44,67 +44,6 @@ export interface Patient {
 export type RecordSource = 'oficial' | 'profissional' | 'paciente';
 export type Verification = 'verificado' | 'nao_verificado' | 'aguardando';
 
-export type MedicationStatus = 'em_uso' | 'finalizado' | 'interrompido';
-export interface Medication {
-  id: string;
-  patientId: string;
-  name: string;
-  dosage: string;
-  frequency: string;
-  startDate: string;
-  endDate?: string;
-  status: MedicationStatus;
-  source: RecordSource;
-  origin: string;
-  notes?: string;
-}
-
-export interface Prescription {
-  id: string;
-  patientId: string;
-  title: string;
-  prescriber: string;
-  unitId: string;
-  date: string;
-}
-
-export interface Vaccination {
-  id: string;
-  patientId: string;
-  vaccine: string;
-  dose: string;
-  date: string;
-  unitName: string;
-  lot?: string;
-  source: RecordSource;
-  verification: Verification;
-}
-
-export interface VaccineScheme {
-  vaccine: string;
-  expectedDoses: number;
-  description: string;
-}
-
-export type ExamStatus = 'disponivel' | 'em_analise' | 'laudo';
-export interface ExamParameter {
-  name: string;
-  value: string;
-  unit: string;
-  reference: string;
-}
-export interface Exam {
-  id: string;
-  patientId: string;
-  name: string;
-  date: string;
-  lab: string;
-  status: ExamStatus;
-  source: RecordSource;
-  parameters: ExamParameter[];
-  documentName?: string;
-}
-
 export type UnitType = 'UBS' | 'CAPS' | 'CAPS AD' | 'CAPS IJ' | 'UPA' | 'Hospital';
 export interface HealthUnit {
   id: string;
@@ -147,27 +86,6 @@ export interface Appointment {
   waitDays?: number;
 }
 
-export interface HealthCondition {
-  id: string;
-  patientId: string;
-  name: string;
-  since: string;
-  origin: string;
-  source: RecordSource;
-  verification: Verification;
-}
-
-export interface HealthDocument {
-  id: string;
-  patientId: string;
-  name: string;
-  date: string;
-  origin: string;
-  sizeKb: number;
-  source: RecordSource;
-  verification: Verification;
-}
-
 export type RecordCategory =
   | 'Medicamentos'
   | 'Vacinas'
@@ -181,7 +99,8 @@ export interface TimelineEntry {
   id: string;
   date: string;
   title: string;
-  category: RecordCategory;
+  /** Rótulo da categoria (ex.: "Vacinas"). */
+  category: RecordCategory | string;
   origin: string;
   source: RecordSource;
   verification: Verification;

@@ -1,8 +1,8 @@
 import type { Role } from '@/types';
 import { normalize } from '@/utils/format';
 import { simulate } from './api';
-import { examStore, medicationStore, vaccinationStore } from './health-record-service';
-import { mockHealthUnits } from '@/data/mock-health-units';
+import { myRecords } from './my-records-service';
+import { networkService } from './network-service';
 import { mockContents } from '@/data/mock-contents';
 
 export interface SearchResult {
@@ -22,27 +22,66 @@ const PAGES: (SearchResult & { roles: Role[] })[] = [
   { id: 'pg-stats', title: 'Estatísticas', subtitle: 'Dados anonimizados da rede', group: 'Páginas', href: '/estatisticas', roles: ['profissional', 'gestor', 'admin'] },
 ];
 
-/** Busca local nos dados que o perfil pode ver. */
+/** Registros do próprio paciente (vacinas, medicamentos e exames), na API. Se a API falhar, a busca segue com o resto. */
+async function recordResults(query: string): Promise<SearchResult[]> {
+  try {
+    const found = await myRecords.search(query);
+    return found.map(({ category, record: { record: r, details } }) => {
+      const d = details as Record<string, string | undefined>;
+      if (category === 'VACINA')
+        return {
+          id: r.id,
+          title: d.dose ? `${r.title} — ${d.dose}` : r.title,
+          subtitle: r.healthUnitName ?? r.provenance.informationSource ?? 'Local não informado',
+          group: 'Vacinas' as const,
+          href: '/vacinacao',
+        };
+      if (category === 'MEDICAMENTO')
+        return { id: r.id, title: r.title, subtitle: [d.dosage, d.frequency].filter(Boolean).join(', ') || 'Medicamento', group: 'Medicamentos' as const, href: '/medicamentos' };
+      return { id: r.id, title: r.title, subtitle: d.laboratory ?? r.healthUnitName ?? 'Exame', group: 'Exames' as const, href: `/exames/${r.id}` };
+    });
+  } catch {
+    return [];
+  }
+}
+
+/** Unidades da Rede SUS já trazidas do CNES, pelo nome. */
+async function unitResults(query: string): Promise<SearchResult[]> {
+  try {
+    const units = await networkService.search(query, undefined, 8);
+    return units.map((u) => ({
+      id: u.id,
+      title: u.name,
+      subtitle: `${u.type} · ${u.municipality} - ${u.state}`,
+      group: 'Unidades de saúde' as const,
+      href: `/rede-sus?unidade=${u.id}`,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/** Busca nos dados que o perfil pode ver. */
 export const searchService = {
-  search: (query: string, role: Role, patientId?: string) =>
+  search: async (query: string, role: Role): Promise<SearchResult[]> => {
+    const term = query.trim();
+    const [local, records, units] = await Promise.all([
+      localSearch(query, role),
+      role === 'paciente' && term ? recordResults(term) : Promise.resolve([]),
+      term.length >= 3 ? unitResults(term) : Promise.resolve([]),
+    ]);
+    return [...records, ...units, ...local];
+  },
+};
+
+const localSearch = (query: string, role: Role) =>
     simulate((): SearchResult[] => {
       const q = normalize(query.trim());
       if (!q) return [];
       const hit = (...fields: string[]) => fields.some((f) => normalize(f).includes(q));
       const results: SearchResult[] = PAGES.filter((p) => p.roles.includes(role) && hit(p.title, p.subtitle));
 
-      if (role === 'paciente' && patientId) {
-        examStore.all().filter((e) => e.patientId === patientId && hit(e.name, e.lab)).forEach((e) =>
-          results.push({ id: e.id, title: e.name, subtitle: e.lab, group: 'Exames', href: `/exames/${e.id}` }));
-        medicationStore.all().filter((m) => m.patientId === patientId && hit(m.name)).forEach((m) =>
-          results.push({ id: m.id, title: m.name, subtitle: m.frequency, group: 'Medicamentos', href: '/medicamentos' }));
-        vaccinationStore.all().filter((v) => v.patientId === patientId && hit(v.vaccine)).forEach((v) =>
-          results.push({ id: v.id, title: `${v.vaccine} — ${v.dose}`, subtitle: v.unitName, group: 'Vacinas', href: '/vacinacao' }));
-      }
-      mockHealthUnits.filter((u) => u.id !== 'unit-lab-central' && hit(u.name, u.type, u.municipality, ...u.services)).forEach((u) =>
-        results.push({ id: u.id, title: u.name, subtitle: `${u.type} · ${u.municipality}`, group: 'Unidades de saúde', href: `/rede-sus?unidade=${u.id}` }));
       mockContents.filter((c) => hit(c.title, c.category, c.description)).forEach((c) =>
         results.push({ id: c.slug, title: c.title, subtitle: c.category, group: 'Saúde mental', href: `/saude-mental/${c.slug}` }));
       return results;
-    }),
-};
+    });

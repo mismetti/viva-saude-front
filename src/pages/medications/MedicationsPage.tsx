@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Info, Plus } from 'lucide-react';
-import { MedicationForm } from '@/components/forms/MedicationForm';
 import { Badge, SourceBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
 import { EmptyState, ErrorState, LoadingBlock } from '@/components/ui/feedback';
 import { ChoiceGroup } from '@/components/ui/form';
 import { Card, CardTitle, PageHeader } from '@/components/ui/page';
@@ -12,39 +10,57 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { useUser } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useAsync } from '@/hooks/useAsync';
-import { healthRecordService } from '@/services/health-record-service';
-import { networkService } from '@/services/network-service';
-import type { MedicationStatus } from '@/types';
+import { RecordDetail } from '@/pages/health-record/RecordDetail';
+import { RecordForm } from '@/pages/health-record/RecordForm';
+import { eventDateText, toSource } from '@/pages/health-record/record-config';
+import { myRecords, type MedicationKind, type MedicationRecord, type MedicationUseStatus } from '@/services/my-records-service';
 import { formatDate } from '@/utils/format';
 
-const FILTERS = ['Em uso', 'Finalizados', 'Interrompidos', 'Todos'] as const;
+const FILTERS = ['Em uso', 'Sem situação informada', 'Finalizados', 'Interrompidos', 'Todos'] as const;
 type Filter = (typeof FILTERS)[number];
-const FILTER_STATUS: Record<Exclude<Filter, 'Todos'>, MedicationStatus> = { 'Em uso': 'em_uso', Finalizados: 'finalizado', Interrompidos: 'interrompido' };
-const STATUS_BADGE: Record<MedicationStatus, { label: string; tone: 'brandSolid' | 'neutral' | 'danger' }> = {
-  em_uso: { label: 'Em uso', tone: 'brandSolid' },
-  finalizado: { label: 'Finalizado', tone: 'neutral' },
-  interrompido: { label: 'Interrompido', tone: 'danger' },
+const FILTER_STATUS: Record<Exclude<Filter, 'Todos'>, MedicationUseStatus> = {
+  'Em uso': 'EM_USO',
+  'Sem situação informada': 'NAO_INFORMADO',
+  Finalizados: 'FINALIZADO',
+  Interrompidos: 'INTERROMPIDO',
+};
+const STATUS_BADGE: Record<MedicationUseStatus, { label: string; tone: 'brandSolid' | 'neutral' | 'danger' }> = {
+  EM_USO: { label: 'Em uso', tone: 'brandSolid' },
+  FINALIZADO: { label: 'Finalizado', tone: 'neutral' },
+  INTERROMPIDO: { label: 'Interrompido', tone: 'danger' },
+  NAO_INFORMADO: { label: 'Situação não informada', tone: 'neutral' },
+};
+const KIND_LABEL: Record<MedicationKind, string> = {
+  PRESCRITO: 'Prescrito',
+  DISPENSADO: 'Dispensado na farmácia',
+  ADMINISTRADO: 'Aplicado na unidade',
+  DECLARADO_PACIENTE: 'Informado por você',
 };
 
+const startOf = (m: MedicationRecord) => m.details.startDate ?? m.record.eventDate;
+
+/** Medicamentos do paciente, a partir do prontuário na API. */
 export function MedicationsPage() {
   const user = useUser();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<Filter>('Todos');
   const [formOpen, setFormOpen] = useState(params.get('novo') === '1');
-  const meds = useAsync(() => healthRecordService.medications(user.mockId), [user.mockId]);
-  const rx = useAsync(() => healthRecordService.prescriptions(user.mockId), [user.mockId]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const meds = useAsync(() => myRecords.medications(), []);
 
   useEffect(() => {
     if (params.get('novo')) setParams({}, { replace: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const all = meds.data ?? [];
+  const all = useMemo(() => meds.data?.items ?? [], [meds.data]);
+  const matches = (m: MedicationRecord, f: Filter) => f === 'Todos' || m.details.useStatus === FILTER_STATUS[f];
   const rows = useMemo(
-    () => (filter === 'Todos' ? all : all.filter((m) => m.status === FILTER_STATUS[filter])).slice().sort((a, b) => b.startDate.localeCompare(a.startDate)),
+    () => all.filter((m) => matches(m, filter)).sort((a, b) => startOf(b).localeCompare(startOf(a))),
     [all, filter],
   );
-  const count = (f: Filter) => (f === 'Todos' ? all.length : all.filter((m) => m.status === FILTER_STATUS[f]).length);
+  const prescriptions = all.filter((m) => m.details.kind === 'PRESCRITO');
+  const count = (f: Filter) => all.filter((m) => matches(m, f)).length;
 
   return (
     <>
@@ -68,13 +84,19 @@ export function MedicationsPage() {
 
       {meds.error ? (
         <ErrorState message={meds.error} onRetry={meds.retry} />
-      ) : meds.loading ? (
+      ) : meds.loading || !meds.data ? (
         <LoadingBlock label="Carregando medicamentos" />
       ) : rows.length === 0 ? (
         <EmptyState
-          title="Nenhum medicamento nesta situação"
-          description="Tente outro filtro ou cadastre um medicamento que você usa."
-          action={<Button variant="secondary" onClick={() => setFilter('Todos')}>Ver todos</Button>}
+          title={all.length ? 'Nenhum medicamento nesta situação' : 'Nenhum medicamento registrado'}
+          description={all.length ? 'Tente outro filtro.' : 'Cadastre um medicamento que você usa. Prescrições feitas na rede aparecem aqui automaticamente.'}
+          action={
+            all.length ? (
+              <Button variant="secondary" onClick={() => setFilter('Todos')}>Ver todos</Button>
+            ) : (
+              <Button variant="secondary" onClick={() => setFormOpen(true)}>Cadastrar medicamento</Button>
+            )
+          }
         />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
@@ -82,7 +104,7 @@ export function MedicationsPage() {
             <caption className="sr-only">Lista de medicamentos</caption>
             <thead>
               <tr className="text-[13px] text-muted">
-                {['Medicamento', 'Dosagem', 'Frequência', 'Início', 'Término', 'Situação', 'Origem do registro'].map((h) => (
+                {['Medicamento', 'Dose', 'Frequência', 'Início', 'Término', 'Situação', 'Origem do registro'].map((h) => (
                   <th key={h} scope="col" className="whitespace-nowrap px-4 py-3 font-bold">
                     {h}
                   </th>
@@ -90,23 +112,30 @@ export function MedicationsPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((m) => (
-                <tr key={m.id} className="border-t border-[#EEF2EF] align-top transition-colors hover:bg-canvas/60">
+              {rows.map(({ record: r, details: d, notes }) => (
+                <tr key={r.id} className="border-t border-[#EEF2EF] align-top transition-colors hover:bg-canvas/60">
                   <th scope="row" className="px-4 py-4 font-bold">
-                    {m.name}
-                    {m.notes && <span className="block text-[13px] font-normal text-muted">{m.notes}</span>}
+                    <button type="button" onClick={() => setSelected(r.id)} className="text-left underline-offset-4 hover:underline">
+                      {r.title}
+                    </button>
+                    {d.kind && <span className="block text-[13px] font-normal text-muted">{KIND_LABEL[d.kind]}</span>}
+                    {notes && <span className="block text-[13px] font-normal text-muted">{notes}</span>}
                   </th>
-                  <td className="px-4 py-4">{m.dosage}</td>
-                  <td className="px-4 py-4">{m.frequency}</td>
-                  <td className="tabular whitespace-nowrap px-4 py-4">{formatDate(m.startDate)}</td>
-                  <td className="tabular whitespace-nowrap px-4 py-4 text-muted">{m.endDate ? formatDate(m.endDate) : '—'}</td>
+                  <td className="px-4 py-4">{d.dosage ?? '—'}</td>
+                  <td className="px-4 py-4">{d.frequency ?? '—'}</td>
+                  <td className="tabular whitespace-nowrap px-4 py-4">
+                    {d.startDate ? formatDate(d.startDate) : eventDateText(r.eventDate, r.eventDatePrecision)}
+                  </td>
+                  <td className="tabular whitespace-nowrap px-4 py-4 text-muted">{d.endDate ? formatDate(d.endDate) : '—'}</td>
                   <td className="px-4 py-4">
-                    <Badge tone={STATUS_BADGE[m.status].tone}>{STATUS_BADGE[m.status].label}</Badge>
+                    {d.useStatus ? <Badge tone={STATUS_BADGE[d.useStatus].tone}>{STATUS_BADGE[d.useStatus].label}</Badge> : <span className="text-muted">—</span>}
                   </td>
                   <td className="px-4 py-4">
                     <span className="flex flex-col items-start gap-1.5">
-                      <SourceBadge source={m.source} />
-                      <span className="text-[13px] text-muted">{m.origin}</span>
+                      <SourceBadge source={toSource(r.provenance.source)} />
+                      {(r.healthUnitName ?? r.provenance.informationSource) && (
+                        <span className="text-[13px] text-muted">{r.healthUnitName ?? r.provenance.informationSource}</span>
+                      )}
                     </span>
                   </td>
                 </tr>
@@ -119,17 +148,25 @@ export function MedicationsPage() {
       <div className="flex flex-wrap gap-5">
         <Card className="min-w-0 flex-[2_1_420px]">
           <CardTitle>Histórico de prescrições</CardTitle>
-          {rx.loading && <LoadingBlock rows={2} />}
-          {rx.data?.map((p) => (
-            <div key={p.id} className="flex flex-wrap justify-between gap-2 border-t border-[#EEF2EF] py-3.5">
+          {meds.loading && <LoadingBlock rows={2} />}
+          {meds.data && prescriptions.length === 0 && (
+            <p className="border-t border-[#EEF2EF] py-3.5 text-[15px] text-muted">Nenhuma prescrição registrada pela rede.</p>
+          )}
+          {prescriptions.map(({ record: r, details: d }) => (
+            <button
+              key={r.id}
+              type="button"
+              onClick={() => setSelected(r.id)}
+              className="flex w-full flex-wrap justify-between gap-2 border-t border-[#EEF2EF] py-3.5 text-left hover:bg-canvas/60"
+            >
               <span className="flex flex-col gap-0.5">
-                <strong className="text-[15px]">{p.title}</strong>
+                <strong className="text-[15px]">{r.title}</strong>
                 <span className="text-sm text-muted">
-                  {p.prescriber} · {networkService.unitName(p.unitId)}
+                  {[d.prescriberName ?? (r.provenance.source === 'PROFISSIONAL_SAUDE' ? r.provenance.recordedBy : undefined), r.healthUnitName].filter(Boolean).join(' · ') || 'Prescritor não informado'}
                 </span>
               </span>
-              <span className="tabular text-sm text-muted">{formatDate(p.date)}</span>
-            </div>
+              <span className="tabular text-sm text-muted">{eventDateText(r.eventDate, r.eventDatePrecision)}</span>
+            </button>
           ))}
         </Card>
         <aside className="flex min-w-0 flex-[1_1_280px] flex-col gap-2.5 rounded-xl bg-info-soft p-6">
@@ -146,22 +183,29 @@ export function MedicationsPage() {
         </aside>
       </div>
 
-      <Dialog open={formOpen} onOpenChange={setFormOpen} title="Cadastrar medicamento" description="Será registrado como “Informado por você”.">
-        <MedicationForm
-          onCancel={() => setFormOpen(false)}
-          onSubmit={async (v) => {
-            try {
-              await healthRecordService.addMedication(user.mockId, v);
-              setFormOpen(false);
-              setFilter('Todos');
-              await meds.reload();
-              toast.success('Medicamento adicionado.', 'Ele aparece com o selo “Informado por você”.');
-            } catch {
-              toast.error('Não foi possível salvar.', 'Tente novamente em instantes.');
-            }
-          }}
-        />
-      </Dialog>
+      <RecordDetail
+        target={selected ? { id: selected, category: 'MEDICAMENTO' } : null}
+        onClose={() => setSelected(null)}
+        patient="me"
+        userId={user.id}
+        professional={false}
+        onChanged={() => void meds.reload()}
+      />
+
+      <RecordForm
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        patient="me"
+        professional={false}
+        initialCategory="MEDICAMENTO"
+        lockCategory
+        onSaved={() => {
+          setFormOpen(false);
+          setFilter('Todos');
+          void meds.reload();
+          toast.success('Medicamento adicionado.', 'Ele aparece com o selo “Informado por você”.');
+        }}
+      />
     </>
   );
 }

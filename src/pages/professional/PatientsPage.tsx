@@ -74,7 +74,10 @@ export function PatientRecordPage() {
       ) : (
         profile.data && (
           <>
-            <ProfileView profile={profile.data} />
+            <ProfileView
+              profile={profile.data}
+              footnote="Unidade de referência, telefone, endereço e contato de emergência são atualizados pela gestão da rede ou pelo próprio paciente. Se algo estiver desatualizado, avise a gestão."
+            />
             <SourceLegend />
             <HealthRecordView patient={patientId} userId={user.id} professional />
           </>

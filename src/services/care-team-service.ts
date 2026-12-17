@@ -47,10 +47,35 @@ export interface CareGrant {
   active: boolean;
 }
 
+/** Dados de contato que a gestão mantém. Sem CPF, CNS, e-mail ou dado de saúde. */
+export interface PatientRegistration {
+  id: string;
+  fullName: string;
+  phone?: string;
+  address?: { street: string; number?: string; complement?: string; district?: string; city: string; state: string; zipCode?: string };
+  emergencyContact?: { name: string; relationship?: string; phone: string };
+  referenceUnit?: { id: string; name: string };
+  updatedAt?: string;
+}
+
+export interface UpdateRegistrationInput {
+  phone?: string;
+  address?: PatientRegistration['address'];
+  emergencyContact?: PatientRegistration['emergencyContact'];
+  referenceUnitId?: string;
+  /** updatedAt lido ao abrir: se outra pessoa salvou depois, a API responde 409. */
+  expectedUpdatedAt?: string;
+  reason: string;
+}
+
 export const careTeamService = {
   patients: (search: string, page = 0, size = 20) =>
     http.get<Page<CareTeamPatient>>('/care-access/patients', { search: search.trim() || undefined, page, size }),
   professionals: () => http.get<ProfessionalOption[]>('/care-access/professionals'),
   transfer: (input: TransferInput) =>
     http.post<{ revoked?: CareGrant; granted: CareGrant }>('/care-access/transfers', input),
+  /** Só o perfil gestor. A leitura e a alteração aparecem para o paciente no registro de acessos. */
+  registration: (patientId: string) => http.get<PatientRegistration>(`/care-access/patients/${patientId}/registration`),
+  updateRegistration: (patientId: string, input: UpdateRegistrationInput) =>
+    http.put<PatientRegistration>(`/care-access/patients/${patientId}/registration`, input),
 };

@@ -4,8 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Notice } from '@/components/ui/feedback';
 import { Field, Input, Select, Textarea, fieldA11y } from '@/components/ui/form';
-import { useAsync } from '@/hooks/useAsync';
-import { networkService } from '@/services/network-service';
+import { UnitPicker } from '@/components/forms/UnitPicker';
 import {
   errorText,
   prontuarioService,
@@ -37,6 +36,8 @@ export function RecordForm({
   professional,
   existing,
   initialCategory,
+  lockCategory,
+  initialTitle,
   onSaved,
 }: {
   open: boolean;
@@ -46,6 +47,9 @@ export function RecordForm({
   /** Presente = correção. */
   existing?: RecordResponse | null;
   initialCategory?: ApiCategory;
+  /** Esconde a escolha de categoria (ex.: na carteira de vacinação, é sempre vacina). */
+  lockCategory?: boolean;
+  initialTitle?: string;
   onSaved: (r: RecordResponse) => void;
 }) {
   const correcting = !!existing;
@@ -54,7 +58,13 @@ export function RecordForm({
       open={open}
       onOpenChange={onOpenChange}
       size="lg"
-      title={correcting ? `Corrigir ${categoryLabel(existing!.record.category).toLowerCase()}` : 'Novo registro'}
+      title={
+        correcting
+          ? `Corrigir ${categoryLabel(existing!.record.category).toLowerCase()}`
+          : lockCategory && initialCategory
+            ? `Registrar ${categoryLabel(initialCategory).toLowerCase()}`
+            : 'Novo registro'
+      }
       description={
         correcting
           ? 'A versão atual fica guardada no histórico de alterações, junto com o motivo.'
@@ -70,6 +80,8 @@ export function RecordForm({
           professional={professional}
           existing={existing ?? null}
           initialCategory={initialCategory}
+          lockCategory={lockCategory}
+          initialTitle={initialTitle}
           onCancel={() => onOpenChange(false)}
           onSaved={onSaved}
         />
@@ -83,6 +95,8 @@ function FormBody({
   professional,
   existing,
   initialCategory,
+  lockCategory,
+  initialTitle,
   onCancel,
   onSaved,
 }: {
@@ -90,13 +104,15 @@ function FormBody({
   professional: boolean;
   existing: RecordResponse | null;
   initialCategory?: ApiCategory;
+  lockCategory?: boolean;
+  initialTitle?: string;
   onCancel: () => void;
   onSaved: (r: RecordResponse) => void;
 }) {
   const r = existing?.record;
   const allowed = CATEGORIES.filter((c) => professional || !PROFESSIONAL_ONLY.includes(c.value));
   const [category, setCategory] = useState<ApiCategory>(r?.category ?? (initialCategory && allowed.some((c) => c.value === initialCategory) ? initialCategory : allowed[0]!.value));
-  const [title, setTitle] = useState(r?.title ?? '');
+  const [title, setTitle] = useState(r?.title ?? initialTitle ?? '');
   const [eventDate, setEventDate] = useState(r?.eventDate ?? '');
   const [precision, setPrecision] = useState<DatePrecision>(r?.eventDatePrecision ?? 'DIA');
   const [healthUnitId, setHealthUnitId] = useState(r?.healthUnitId ?? '');
@@ -117,7 +133,6 @@ function FormBody({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const units = useAsync(() => networkService.units(), []);
 
   const fields = useMemo(
     () =>
@@ -190,7 +205,7 @@ function FormBody({
         </Notice>
       )}
 
-      {!existing && (
+      {!existing && !lockCategory && (
         <Field id="rf-category" label="Categoria">
           <Select id="rf-category" value={category} onChange={(e) => setCategory(e.target.value as ApiCategory)}>
             {allowed.map((c) => (
@@ -238,15 +253,14 @@ function FormBody({
       )}
 
       <Field id="rf-unit" label="Unidade de saúde" optional={!(professional && source === 'UNIDADE_SAUDE' && !existing)} error={errors.healthUnitId}>
-        <Select {...fieldA11y('rf-unit', errors.healthUnitId)} value={healthUnitId} onChange={(e) => setHealthUnitId(e.target.value)}>
-          <option value="">{units.loading ? 'Carregando unidades…' : 'Não informada'}</option>
-          {r?.healthUnitId && !units.data?.some((u) => u.id === r.healthUnitId) && <option value={r.healthUnitId}>{r.healthUnitName ?? 'Unidade atual'}</option>}
-          {units.data?.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
-            </option>
-          ))}
-        </Select>
+        <UnitPicker
+          id="rf-unit"
+          value={healthUnitId}
+          valueName={r?.healthUnitName}
+          onChange={(id) => setHealthUnitId(id)}
+          invalid={!!errors.healthUnitId}
+          describedBy={errors.healthUnitId ? 'rf-unit-error' : undefined}
+        />
       </Field>
 
       {category === 'DOCUMENTO' && !existing && (

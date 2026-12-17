@@ -10,7 +10,8 @@ import { APP_CONFIG } from '@/config/app';
 import { useUser } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useAsync } from '@/hooks/useAsync';
-import { healthRecordService } from '@/services/health-record-service';
+import { myRecords } from '@/services/my-records-service';
+import { CATEGORIES } from '@/pages/health-record/record-config';
 import { privacyService, REQUEST_LABELS } from '@/services/privacy-service';
 import type { PrivacyRequestType } from '@/types';
 import { formatDate, formatTime } from '@/utils/format';
@@ -18,7 +19,7 @@ import { formatDate, formatTime } from '@/utils/format';
 const PURPOSES = [
   ['Organizar seu histórico e seus atendimentos', 'Identificação, consultas, exames, vacinas, medicamentos', 'Tutela da saúde por profissionais e serviços de saúde (art. 11, II, f)', 'Não — é necessário para cuidar de você'],
   ['Lembretes e avisos', 'Telefone e e-mail', 'Seu consentimento (art. 11, I)', 'Sim, a qualquer momento'],
-  ['Informações que você mesma cadastra', 'Medicamentos, vacinas e documentos “Informado por você”', 'Seu consentimento (art. 11, I)', 'Sim — você pode apagar'],
+  ['Informações que você mesma cadastra', 'Medicamentos, vacinas, documentos e outros registros “Informado por você”', 'Seu consentimento (art. 11, I)', 'Sim — você pode apagar'],
   ['Estatísticas da rede de saúde', 'Dados anonimizados: sem nome, CPF, Cartão SUS, endereço ou anotações', 'Dados anonimizados não são dados pessoais (art. 12)', 'Os números não identificam você'],
   ['Estudos de saúde pública', 'Dados pseudonimizados, usados só dentro do órgão de pesquisa', 'Pesquisa por órgão de pesquisa (art. 11, II, c e art. 13)', 'É proibido repassar a terceiros'],
 ] as const;
@@ -41,8 +42,12 @@ export function PrivacyPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [sharingOpen, setSharingOpen] = useState(false);
-  const counts = healthRecordService.selfReportedCounts(user.mockId);
-  const totalSelf = counts.medications + counts.vaccinations + counts.documents + counts.conditions;
+  const selfRecords = useAsync(() => myRecords.selfReported(user.id), [user.id]);
+  const totalSelf = selfRecords.data?.length ?? 0;
+  const selfSummary = CATEGORIES.map((c) => ({ label: c.label.toLowerCase(), n: selfRecords.data?.filter((i) => i.record.category === c.value).length ?? 0 }))
+    .filter((c) => c.n > 0)
+    .map((c) => `${c.n} em ${c.label}`)
+    .join(', ');
 
   const request = async (type: PrivacyRequestType, message: string) => {
     try {
@@ -224,11 +229,15 @@ export function PrivacyPage() {
         onOpenChange={setConfirmDelete}
         title="Apagar os dados informados por você?"
         description={
-          totalSelf === 0 ? (
+          selfRecords.loading ? (
+            'Conferindo os registros informados por você…'
+          ) : selfRecords.error ? (
+            `Não foi possível conferir os seus registros agora: ${selfRecords.error}`
+          ) : totalSelf === 0 ? (
             'Você não tem registros informados por você no momento.'
           ) : (
             <>
-              Serão apagados {counts.medications} medicamento(s), {counts.vaccinations} vacina(s), {counts.documents} documento(s) e {counts.conditions} condição(ões) que você cadastrou.
+              Serão apagados {totalSelf} registro(s) que você cadastrou ({selfSummary}).
               Registros feitos por profissionais e fontes oficiais continuam no seu histórico. <strong>Essa ação não pode ser desfeita.</strong>
             </>
           )
@@ -236,16 +245,17 @@ export function PrivacyPage() {
         confirmLabel="Apagar meus registros"
         loading={deleting}
         onConfirm={async () => {
-          if (totalSelf === 0) return setConfirmDelete(false);
+          if (totalSelf === 0 || !selfRecords.data) return setConfirmDelete(false);
           setDeleting(true);
           try {
-            await healthRecordService.deleteSelfReported(user.mockId);
+            await myRecords.deleteSelfReported(user.id, 'Pedido de eliminação do titular (LGPD, art. 18, VI)');
             await privacyService.createRequest(user.mockId, 'eliminacao');
             await requests.reload();
             toast.success('Seus registros informados foram apagados.');
           } catch {
             toast.error('Não foi possível apagar.', 'Tente novamente.');
           } finally {
+            void selfRecords.reload();
             setDeleting(false);
             setConfirmDelete(false);
           }
@@ -257,6 +267,10 @@ export function PrivacyPage() {
           <li>Unidades do SUS que cuidam de você (UBS Vila Nova, CAPS II Jardim Esperança), para o seu atendimento.</li>
           <li>Laboratório Municipal Central, para lançar resultados de exames.</li>
           <li>Secretaria de Saúde, apenas dados anonimizados para estatísticas.</li>
+          <li>
+            Rede SUS: a busca usa o cadastro oficial do Ministério da Saúde (CNES), que recebe só o código do município. O mapa é do OpenStreetMap,
+            que recebe apenas a área exibida. A sua localização não é enviada a ninguém nem fica gravada.
+          </li>
           <li>Nenhuma empresa privada recebe seus dados de saúde.</li>
         </ul>
       </Dialog>

@@ -2,11 +2,11 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingBlock, Notice } from '@/components/ui/feedback';
-import { Field, Input, Select, fieldA11y } from '@/components/ui/form';
+import { Field, Input, fieldA11y } from '@/components/ui/form';
 import { Card, CardTitle, PageHeader } from '@/components/ui/page';
 import { useToast } from '@/contexts/ToastContext';
 import { useAsync } from '@/hooks/useAsync';
-import { networkService } from '@/services/network-service';
+import { UnitPicker } from '@/components/forms/UnitPicker';
 import { compact, errorText, prontuarioService, type PatientProfile, type UpdateProfileInput } from '@/services/prontuario-service';
 import { formatDate } from '@/utils/format';
 
@@ -60,7 +60,7 @@ function Item({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Leitura do cadastro. Usada também pelo profissional, com os dados que a API libera para ele. */
-export function ProfileView({ profile: p }: { profile: PatientProfile }) {
+export function ProfileView({ profile: p, footnote }: { profile: PatientProfile; footnote?: string }) {
   const a = p.address;
   const c = p.emergencyContact;
   const grid = 'grid grid-cols-[minmax(140px,auto)_1fr] gap-x-4 gap-y-2.5 text-[15px]';
@@ -88,6 +88,7 @@ export function ProfileView({ profile: p }: { profile: PatientProfile }) {
         </dl>
         {p.updatedAt && <p className="mt-3 text-[13px] text-muted">Atualizado em {formatDate(p.updatedAt)}</p>}
       </Card>
+      {footnote && <p className="basis-full text-[13px] text-muted">{footnote}</p>}
     </div>
   );
 }
@@ -114,7 +115,6 @@ function ProfileForm({ profile, onCancel, onSaved }: { profile: PatientProfile; 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const units = useAsync(() => networkService.units(), []);
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
 
   const submit = async (ev: FormEvent) => {
@@ -180,17 +180,12 @@ function ProfileForm({ profile, onCancel, onSaved }: { profile: PatientProfile; 
           {!profile.cpf && text('cpf', 'CPF', { optional: true, hint: 'Depois de gravado, o CPF não muda por aqui.' })}
           {text('cns', 'Cartão SUS (CNS)', { optional: true, hint: '15 dígitos', maxLength: 18 })}
           <Field id="pf-unit" label="Unidade de referência" optional>
-            <Select id="pf-unit" value={v.referenceUnitId} onChange={set('referenceUnitId')}>
-              <option value="">{units.loading ? 'Carregando unidades…' : 'Não informada'}</option>
-              {profile.referenceUnit && !units.data?.some((u) => u.id === profile.referenceUnit!.id) && (
-                <option value={profile.referenceUnit.id}>{profile.referenceUnit.name}</option>
-              )}
-              {units.data?.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </Select>
+            <UnitPicker
+              id="pf-unit"
+              value={v.referenceUnitId}
+              valueName={profile.referenceUnit?.name}
+              onChange={(id) => setV({ ...v, referenceUnitId: id })}
+            />
           </Field>
         </div>
       </Card>

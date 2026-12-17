@@ -39,12 +39,21 @@ Perfis da API → telas: `PACIENTE` → paciente, `PROFISSIONAL_SAUDE` → profi
 
 Contas de demonstração (perfil `local` do backend, senha `Demo@12345`): marina.alves@exemplo.com (paciente), ana.ribeiro@exemplo.gov.br e carlos.mendes@exemplo.gov.br (profissionais), roberto.campos@exemplo.gov.br (gestor), camila.souza@exemplo.gov.br (admin). A tela de login também tem **Criar conta** (sempre paciente) e **Esqueci a senha** (o código aparece em `GET /api/v1/dev/mailbox?email=` no perfil local).
 
+## Rede SUS e privacidade
+
+- A localização só é pedida quando a pessoa clica em **Usar minha localização**. Ela vai para a API do VIVA+ Saúde, que a usa numa consulta ao PostGIS e não a grava. Ao Ministério da Saúde vai apenas o código do município.
+- O município escolhido na lista (nunca a localização) fica no `localStorage` (`vs.rede.municipio`), para abrir a tela e o seletor de unidade no mesmo lugar.
+- O mapa carrega imagens do OpenStreetMap, que recebe só a área exibida. "Como chegar" abre o Google Maps em nova aba, só quando a pessoa clica.
+- Os módulos ainda simulados (agendamentos e agenda do profissional) continuam com as unidades fictícias de `data/mock-health-units.ts`.
+
 ## O que é real e o que segue simulado
 
 | Área | Fonte |
 |---|---|
 | Login, cadastro, recuperação de senha, sessão, sair | **API** (`/auth/*`, `/users/me`) |
-| Rede SUS (lista, filtros, mapa) | **API** (`GET /health-units`); o mapa usa latitude/longitude |
+| Rede SUS perto de você | **API + dados oficiais**: unidades do **CNES** (Ministério da Saúde) por localização (`GET /health-units/nearby`) ou por estado e município (`GET /health-units?municipalityCode=`), separadas em UBS, CAPS, CAPS AD, CAPS IJ, UPA e hospital. Mapa com Leaflet + OpenStreetMap. Unidades com coordenada genérica no CNES ficam fora do mapa, numa lista à parte com o endereço |
+| Unidade de saúde no Novo registro e em Meu cadastro | **API**: seletor estado → município → unidade do CNES (`components/forms/UnitPicker.tsx`), com filtro por nome |
+| Dados de contato do paciente (Gestão › Pacientes) | **API**, só o perfil gestor: unidade de referência, telefone, endereço e contato de emergência, com motivo obrigatório. O profissional vê esses dados no prontuário, sem editar; o paciente continua editando em Meu cadastro e vê no registro de acessos quando a gestão consulta ou altera |
 | Ajuda em crises | **API** (`/crisis/contacts`, `/crisis/guidance`), com cópia local se a API cair |
 | Histórico de saúde (prontuário longitudinal) | **API** (`/patients/{me ou id}/health-records` e uma rota por categoria). Veja [Prontuário](#prontuário) |
 | Meu cadastro (CNS, endereço, contato de emergência, unidade) | **API** (`GET/PUT /patients/me/profile`) |
@@ -53,10 +62,14 @@ Contas de demonstração (perfil `local` do backend, senha `Demo@12345`): marina
 | Profissional › Avaliar consulta | Agenda simulada; ao abrir, confere a autorização na API e lê `GET /patients/{id}/summary` (fica na auditoria e aparece para o paciente) |
 | Estatísticas › Contas na plataforma (gestor/admin) | **API** (`GET /indicators/users`) |
 | Gestão › Pacientes: pacientes ativos, quem os atende e transferência entre profissionais (gestor/admin) | **API** (`/care-access/patients`, `/care-access/professionals`, `POST /care-access/transfers`) |
-| Telas de Medicamentos, Vacinação, Exames e a Visão geral | Simulado (ainda não ligadas ao prontuário da API) |
+| Vacinação (carteira, Visão geral, busca, Privacidade) | **API**: `GET/POST /patients/me/vaccinations`. A carteira agrupa as doses por vacina, mostra sempre o aviso da API e abre o detalhe do prontuário (corrigir, excluir, histórico). Os esquemas de `config/vaccines.ts` só organizam a tela e marcam "sem registro": a tela nunca diz "atrasada" nem "não vacinado". |
+| Medicamentos | **API**: `GET/POST /patients/me/medications`. Filtro por situação de uso, tipo (prescrito, dispensado, aplicado, informado por você) e histórico de prescrições vindo dos registros `PRESCRITO`. Cada linha abre o detalhe do prontuário |
+| Exames e documentos | **API**: lista `GET /patients/me/exams`, detalhe `GET /patients/me/exams/{id}` (parâmetros e laudo como vieram do laboratório), documentos `GET /patients/me/documents` e envio de PDF/JPG/PNG por `POST /patients/me/documents` |
+| Privacidade › apagar dados informados por você | **API**: conta e exclui, com motivo, todos os registros que a própria pessoa fez (`source=PACIENTE`). A API só deixa excluir quem criou e guarda autor, data e motivo |
+| Linha do tempo da Visão geral | **API**: `GET /patients/me/health-records` (últimos 4) |
 | Atendimentos, agenda e avaliações do profissional | Simulado |
 | Estatísticas de saúde (gráficos) | **API** (`GET /indicators/health`), só agregados anonimizados. Veja [Estatísticas](#estatísticas) |
-| Saúde mental (conteúdos), notificações, busca | Simulado |
+| Saúde mental (conteúdos), notificações, busca de páginas e unidades | Simulado (a busca de vacinas, medicamentos e exames usa a API) |
 | Consentimentos e pedidos LGPD (art. 18) | Simulado |
 | Cartão SUS, tipo sanguíneo e unidade de referência na Visão geral | Simulado (complementa os usuários de demonstração pelo e-mail; o dado real fica em Meu cadastro) |
 | Importação de dados de sistemas externos | Ainda não existe |

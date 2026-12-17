@@ -10,31 +10,51 @@ import { useUser } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { appointmentService } from '@/services/appointment-service';
-import { healthRecordService } from '@/services/health-record-service';
+import { prontuarioService, type TimelineItem } from '@/services/prontuario-service';
+import { isCurrentMedication, myRecords } from '@/services/my-records-service';
+import { EXAM_STATUS } from '@/pages/exams/ExamsPage';
+import { CATEGORIES, SOURCE_LABEL, eventDateText, toSource, toVerification } from '@/pages/health-record/record-config';
+import type { TimelineEntry } from '@/types';
 import { networkService } from '@/services/network-service';
 import { ageFrom, formatDate, formatDateLong, formatTime } from '@/utils/format';
+
+/** Item da linha do tempo da API no formato do componente de lista. */
+function toTimelineEntry({ record: r }: TimelineItem): TimelineEntry {
+  const p = r.provenance;
+  return {
+    id: r.id,
+    date: r.eventDate,
+    title: r.title,
+    category: CATEGORIES.find((c) => c.value === r.category)?.label ?? r.category,
+    origin: r.healthUnitName ?? p.informationSource ?? SOURCE_LABEL[p.source],
+    source: toSource(p.source),
+    verification: toVerification(p.verificationStatus),
+    detail: p.recordedBy ? `Registrado por ${p.recordedBy}.` : SOURCE_LABEL[p.source] + '.',
+    href: r.category === 'VACINA' ? '/vacinacao' : r.category === 'MEDICAMENTO' ? '/medicamentos' : r.category === 'EXAME' ? `/exames/${r.id}` : '/historico',
+  };
+}
 
 export function DashboardPage() {
   useDocumentTitle('Visão geral');
   const user = useUser();
   const { data, loading, error, retry } = useAsync(async () => {
     const [meds, vacs, exams, apps, timeline] = await Promise.all([
-      healthRecordService.medications(user.mockId),
-      healthRecordService.vaccinations(user.mockId),
-      healthRecordService.exams(user.mockId),
+      myRecords.medications(),
+      myRecords.vaccinations(),
+      myRecords.exams(),
       appointmentService.forPatient(user.mockId),
-      healthRecordService.timeline(user.mockId),
+      prontuarioService.timeline('me', {}, 0, 4),
     ]);
     const now = new Date();
     const upcoming = apps
       .filter((a) => a.kind === 'consulta' && a.status === 'agendada' && new Date(a.date) > now)
       .sort((a, b) => a.date.localeCompare(b.date));
     return {
-      activeMeds: meds.filter((m) => m.status === 'em_uso'),
-      vacs: [...vacs].sort((a, b) => b.date.localeCompare(a.date)),
-      exams: [...exams].sort((a, b) => b.date.localeCompare(a.date)),
+      activeMeds: meds.items.filter((m) => isCurrentMedication(m.details)),
+      vacs: vacs.items,
+      exams: exams.items,
       upcoming,
-      timeline: timeline.slice(0, 4),
+      timeline: timeline.items.map(toTimelineEntry),
     };
   }, [user.mockId]);
 
@@ -64,7 +84,7 @@ export function DashboardPage() {
           Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-[124px] rounded-xl" />)
         ) : (
           <>
-            <StatCard icon={Pill} value={data.activeMeds.length} label={data.activeMeds.length === 1 ? 'medicamento em uso' : 'medicamentos em uso'} to="/medicamentos" />
+            <StatCard icon={Pill} value={data.activeMeds.length} label={data.activeMeds.length === 1 ? 'medicamento atual' : 'medicamentos atuais'} to="/medicamentos" />
             <StatCard icon={Syringe} value={data.vacs.length} label="vacinas registradas" to="/vacinacao" />
             <StatCard icon={FlaskConical} value={data.exams.length} label="exames realizados" to="/exames" tone="info" />
             <StatCard icon={CalendarDays} value={data.upcoming.length} label={data.upcoming.length === 1 ? 'consulta próxima' : 'consultas próximas'} to="/atendimentos" tone="info" />
@@ -146,35 +166,48 @@ export function DashboardPage() {
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-5">
         <Card>
-          <CardTitle action={<Link to="/medicamentos" className="text-sm font-bold text-brand-strong hover:underline">Ver todos</Link>}>Medicamentos em uso</CardTitle>
-          {data?.activeMeds.map((m) => (
-            <div key={m.id} className="flex flex-col gap-0.5 border-t border-[#EEF2EF] py-2.5">
-              <strong className="text-[15px]">{m.name}</strong>
+          <CardTitle action={<Link to="/medicamentos" className="text-sm font-bold text-brand-strong hover:underline">Ver todos</Link>}>Medicamentos atuais</CardTitle>
+          {data?.activeMeds.map(({ record: r, details: d }) => (
+            <div key={r.id} className="flex flex-col gap-0.5 border-t border-[#EEF2EF] py-2.5">
+              <strong className="text-[15px]">{r.title}</strong>
               <span className="text-sm text-muted">
-                {m.dosage}, {m.frequency.toLowerCase()} {m.source === 'paciente' && '· informado por você'}
+                {[
+                  d.useStatus === 'EM_USO' ? 'em uso' : 'situação não informada',
+                  d.dosage,
+                  d.frequency?.toLowerCase(),
+                  r.provenance.source === 'PACIENTE' && 'informado por você',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </span>
             </div>
           ))}
+          {data && !data.activeMeds.length && <p className="border-t border-[#EEF2EF] py-2.5 text-[15px] text-muted">Nenhum medicamento atual registrado.</p>}
           {loading && <Skeleton className="h-24" />}
         </Card>
         <Card>
           <CardTitle action={<Link to="/vacinacao" className="text-sm font-bold text-brand-strong hover:underline">Carteira</Link>}>Últimas vacinas</CardTitle>
-          {data?.vacs.slice(0, 3).map((v) => (
-            <div key={v.id} className="flex justify-between gap-3 border-t border-[#EEF2EF] py-2.5 text-[15px]">
-              <strong>{v.vaccine}</strong>
-              <span className="tabular text-muted">{formatDate(v.date)}</span>
+          {data?.vacs.slice(0, 3).map(({ record: r, details }) => (
+            <div key={r.id} className="flex justify-between gap-3 border-t border-[#EEF2EF] py-2.5 text-[15px]">
+              <strong>
+                {r.title}
+                {details.dose && <span className="font-normal text-muted"> · {details.dose}</span>}
+              </strong>
+              <span className="tabular text-muted">{eventDateText(r.eventDate, r.eventDatePrecision)}</span>
             </div>
           ))}
+          {data && !data.vacs.length && <p className="border-t border-[#EEF2EF] py-2.5 text-[15px] text-muted">Nenhuma vacina registrada ainda.</p>}
           {loading && <Skeleton className="h-24" />}
         </Card>
         <Card>
           <CardTitle action={<Link to="/exames" className="text-sm font-bold text-brand-strong hover:underline">Ver todos</Link>}>Exames recentes</CardTitle>
-          {data?.exams.slice(0, 3).map((e) => (
-            <Link key={e.id} to={`/exames/${e.id}`} className="flex items-center justify-between gap-3 border-t border-[#EEF2EF] py-2.5 text-[15px] hover:text-brand-strong">
-              <strong>{e.name}</strong>
-              <Badge tone={e.status === 'em_analise' ? 'warning' : 'brand'}>{e.status === 'em_analise' ? 'Em análise' : 'Disponível'}</Badge>
+          {data?.exams.slice(0, 3).map(({ record: r, details: d }) => (
+            <Link key={r.id} to={`/exames/${r.id}`} className="flex items-center justify-between gap-3 border-t border-[#EEF2EF] py-2.5 text-[15px] hover:text-brand-strong">
+              <strong>{r.title}</strong>
+              <Badge tone={EXAM_STATUS[d.status].tone}>{EXAM_STATUS[d.status].label}</Badge>
             </Link>
           ))}
+          {data && !data.exams.length && <p className="border-t border-[#EEF2EF] py-2.5 text-[15px] text-muted">Nenhum exame registrado ainda.</p>}
           {loading && <Skeleton className="h-24" />}
         </Card>
       </div>

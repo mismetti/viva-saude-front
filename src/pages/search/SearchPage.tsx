@@ -11,7 +11,7 @@ export function SearchPage() {
   const user = useUser();
   const [params] = useSearchParams();
   const q = params.get('q') ?? '';
-  const { data, loading } = useAsync(() => searchService.search(q, user.role, user.mockId), [q, user.role]);
+  const { data, loading } = useAsync(() => searchService.search(q, user.role), [q, user.role]);
 
   const groups = useMemo(() => {
     const map = new Map<SearchResult['group'], SearchResult[]>();

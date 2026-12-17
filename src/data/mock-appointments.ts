@@ -40,7 +40,7 @@ export const mockEvaluations: ConsultationEvaluation[] = [
 
 export const mockNotifications: AppNotification[] = [
   { id: 'n-1', userId: 'u-pac-1', text: 'Sua solicitação de psiquiatria foi aceita.', href: '/atendimentos', createdAt: '2026-12-16T17:40:00', read: false },
-  { id: 'n-2', userId: 'u-pac-1', text: 'Resultado de hemograma disponível.', href: '/exames/ex-1', createdAt: '2026-12-15T10:00:00', read: false },
+  { id: 'n-2', userId: 'u-pac-1', text: 'Resultado de hemograma disponível.', href: '/exames', createdAt: '2026-12-15T10:00:00', read: false },
   { id: 'n-3', userId: 'u-pac-1', text: 'Campanha de vacinação contra a gripe na sua UBS.', href: '/vacinacao', createdAt: '2026-12-13T09:00:00', read: false },
   { id: 'n-4', userId: 'u-pro-1', text: 'Há consultas de hoje aguardando avaliação.', href: '/profissional/agenda', createdAt: '2026-12-16T18:00:00', read: false },
   { id: 'n-5', userId: 'u-pro-1', text: 'Novo encaminhamento recebido da UBS Vila Nova.', href: '/profissional/agenda', createdAt: '2026-12-16T15:00:00', read: false },
