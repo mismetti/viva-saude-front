@@ -35,7 +35,7 @@ export type CareAccessCheck =
 const normalizeName = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 
 const evaluationStore = collection<ConsultationEvaluation>('evaluations', mockEvaluations);
-/** Registros anonimizados gerados nesta demonstração (somam-se à base estatística). */
+/** Registros anonimizados gerados nesta demonstração (ficam no navegador; as estatísticas vêm da API). */
 export const anonymizedStore = collection<AnonymizedRecord>('anonymized_records', []);
 
 export type AgendaStatus = 'avaliacao_pendente' | 'avaliada' | 'agendada' | 'faltou';

@@ -18,9 +18,9 @@ export function EvaluationsPage() {
       <PageHeader
         crumbs={[{ label: 'Área do profissional', to: '/profissional/agenda' }, { label: 'Avaliar consultas' }]}
         title="Avaliar consultas"
-        description="Registre como foi cada atendimento. Os dados do atendimento alimentam as estatísticas de forma anônima; as anotações clínicas ficam só no prontuário."
+        description="Registre como foi cada atendimento. As anotações clínicas ficam só no prontuário. As avaliações ainda são simuladas e não entram nas estatísticas da rede."
       />
-      <Notice tone="info">Avalie logo após o atendimento: assim as estatísticas da rede ficam completas e atualizadas.</Notice>
+      <Notice tone="info">As estatísticas da rede vêm dos atendimentos e encaminhamentos registrados no prontuário. As avaliações desta tela são de demonstração.</Notice>
 
       {error ? (
         <ErrorState message={error} onRetry={retry} />

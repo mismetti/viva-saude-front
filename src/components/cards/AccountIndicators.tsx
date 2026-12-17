@@ -34,7 +34,7 @@ export function AccountIndicators() {
             {items.map((i) => (
               <div key={i.group} className="flex flex-col gap-1 rounded-lg bg-canvas p-4">
                 <dt className="text-sm text-muted">{ROLE_LABEL[i.group] ?? i.group}</dt>
-                <dd className="font-display text-2xl font-bold">{i.suppressed || i.count === null ? `< ${data.minGroupSize}` : formatNumber(i.count)}</dd>
+                <dd className="font-display text-2xl font-bold">{i.suppressed || i.count === null ? `< ${data.minGroupSize}` : formatNumber(i.count ?? 0)}</dd>
               </div>
             ))}
           </dl>

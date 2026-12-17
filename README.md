@@ -55,7 +55,7 @@ Contas de demonstração (perfil `local` do backend, senha `Demo@12345`): marina
 | Gestão › Pacientes: pacientes ativos, quem os atende e transferência entre profissionais (gestor/admin) | **API** (`/care-access/patients`, `/care-access/professionals`, `POST /care-access/transfers`) |
 | Telas de Medicamentos, Vacinação, Exames e a Visão geral | Simulado (ainda não ligadas ao prontuário da API) |
 | Atendimentos, agenda e avaliações do profissional | Simulado |
-| Estatísticas de saúde (gráficos) | Simulado |
+| Estatísticas de saúde (gráficos) | **API** (`GET /indicators/health`), só agregados anonimizados. Veja [Estatísticas](#estatísticas) |
 | Saúde mental (conteúdos), notificações, busca | Simulado |
 | Consentimentos e pedidos LGPD (art. 18) | Simulado |
 | Cartão SUS, tipo sanguíneo e unidade de referência na Visão geral | Simulado (complementa os usuários de demonstração pelo e-mail; o dado real fica em Meu cadastro) |
@@ -79,12 +79,19 @@ Para recomeçar a demonstração: menu **Configurações › Restaurar dados de 
 - **Documentos:** envio por `multipart` (`POST /documents`) e download por `/documents/{id}/content`. O envio pela tela ainda não foi testado no navegador.
 - **Profissional:** o menu **Pacientes** abre o prontuário dos pacientes que o autorizaram.
 
-## Fluxo das estatísticas
+## Estatísticas
 
-1. O profissional avalia a consulta em **Avaliar consultas** (desfecho, tipo, modalidade, duração, evolução, adesão e encaminhamento).
-2. A avaliação completa fica no prontuário (`evaluations`). As **anotações clínicas nunca saem dele**.
-3. `utils/anonymize.ts` gera um `AnonymizedRecord`: remove nome, CPF, Cartão SUS, nascimento e endereço; idade → faixa etária; data → mês; identificador aleatório sem vínculo.
-4. `services/analytics-service.ts` agrega a base fictícia + os registros gerados na demonstração, e oculta grupos com menos de 10 registros (k-anonimato).
+A tela **Estatísticas** (profissional, gestor e admin) mostra atendimentos e encaminhamentos do prontuário. Tudo é anonimizado e somado **na API**: o navegador só recebe contagens, nunca um registro individual.
+
+- **O que entra:** só registros oficiais (profissional, unidade ou sistema externo). O que o paciente informa e os registros excluídos ficam de fora.
+- **Generalização:** data por mês, idade por faixa, unidade por município. Sem nome, CPF, Cartão SUS, endereço, nome de profissional ou anotações.
+- **Grupos pequenos:** grupos com menos de 10 **pessoas** (não registros) aparecem como "Oculto". Se só um grupo de uma distribuição estiver oculto, outro também é ocultado, para ninguém descobrir o número subtraindo do total.
+- **Registro:** cada consulta fica na auditoria da API.
+- **Filtros:** período (3, 6 ou 12 meses), município e categoria de serviço.
+
+Com os poucos pacientes de demonstração, quase tudo aparece como "Oculto". Os números passam a aparecer quando o banco tiver pelo menos 10 pessoas em cada grupo.
+
+As avaliações de consulta do profissional (**Avaliar consultas**) continuam simuladas e não entram mais nas estatísticas. `utils/anonymize.ts` segue usado só por esse fluxo.
 
 ## LGPD (Lei nº 13.709/2018) no produto
 
@@ -94,7 +101,7 @@ Para recomeçar a demonstração: menu **Configurações › Restaurar dados de 
 | Privacidade e dados | Finalidades e bases legais; consentimentos revogáveis; direitos do art. 18 (cópia, correção, compartilhamento, anonimização, eliminação); registro de acessos; encarregado (art. 41); compromissos de segurança e incidentes (arts. 46 e 48) |
 | Área do profissional | Só pacientes sob seus cuidados (art. 11, II, f); cada acesso fica registrado e visível ao paciente |
 | Gestão › Pacientes | Só nome e idade do paciente, nunca CPF ou dado de saúde (necessidade, art. 6º, III); cada transferência exige motivo, fica na auditoria e aparece para o paciente |
-| Estatísticas | Apenas dados anonimizados (art. 12) e agregados; nota sobre pesquisa com dados pseudonimizados (art. 13) |
+| Estatísticas | Apenas dados anonimizados (art. 12) e agregados no servidor, com supressão de grupos com menos de 10 pessoas (inclusive complementar) e registro de cada consulta; nota sobre pesquisa com dados pseudonimizados (art. 13) |
 | Registros do paciente | Sempre marcados “Informado por você”, nunca como oficiais |
 | Fontes tipográficas | Servidas pelo próprio app (`@fontsource`), sem requisições a terceiros |
 

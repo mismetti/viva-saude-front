@@ -9,7 +9,8 @@ export interface Segment extends Bucket {
 
 /** Barra 100% segmentada, com 2px de espaço entre partes, legenda e valores escritos. */
 export function SegmentedBar({ segments, label }: { segments: Segment[]; label: string }) {
-  const visible = segments.filter((s) => !s.suppressed);
+  const visible = segments.filter((s) => !s.suppressed && s.count > 0);
+  const hidden = segments.filter((s) => s.suppressed);
   const sum = visible.reduce((a, s) => a + s.count, 0) || 1;
   const fill = (s: Segment) =>
     s.textured ? `repeating-linear-gradient(45deg, ${s.color} 0 6px, color-mix(in srgb, ${s.color} 72%, white) 6px 10px)` : s.color;
@@ -29,6 +30,11 @@ export function SegmentedBar({ segments, label }: { segments: Segment[]; label: 
           </li>
         ))}
       </ul>
+      {hidden.length > 0 && (
+        <p className="text-[13px] text-muted">
+          Não mostrado por ter poucas pessoas: {hidden.map((s) => s.label).join(', ')}. Os percentuais consideram só os demais grupos.
+        </p>
+      )}
     </div>
   );
 }

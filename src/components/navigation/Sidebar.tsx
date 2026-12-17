@@ -68,7 +68,7 @@ export function Sidebar({
             <p className="mb-1 flex items-center gap-1.5 font-bold text-white">
               <LockKeyhole className="size-3.5" aria-hidden /> Privacidade
             </p>
-            As avaliações entram nas estatísticas sem nome, CPF, Cartão SUS ou anotações clínicas.
+            As estatísticas usam só dados anonimizados e somados: sem nome, CPF, Cartão SUS ou anotações clínicas.
           </>
         ) : (
           <>

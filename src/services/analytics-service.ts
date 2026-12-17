@@ -1,105 +1,117 @@
-import { APP_CONFIG } from '@/config/app';
-import { requestAggregates, seedAnonymizedRecords, STAT_MONTHS } from '@/data/mock-statistics';
-import type { AnonymizedRecord, Evolution, Outcome, ServiceCategory } from '@/types';
-import { simulate } from './api';
 import { http } from './http';
-import { anonymizedStore } from './professional-service';
-
-export interface AnalyticsFilters {
-  months: number;
-  municipality: string; // 'Todos' ou nome
-  category: ServiceCategory | 'Todas';
-}
-
-export interface Bucket {
-  label: string;
-  count: number;
-  /** true quando o grupo tem menos registros que o mínimo (k-anonimato). */
-  suppressed: boolean;
-}
-
-const k = APP_CONFIG.privacy.minGroupSize;
-const bucket = (label: string, count: number): Bucket => ({ label, count, suppressed: count > 0 && count < k });
 
 /**
- * Agregações sobre dados anonimizados (LGPD art. 12) e contagens agregadas.
- * Nenhum dado individual sai desta camada: só totais, com supressão de grupos pequenos.
+ * Estatísticas (API real). Tudo chega já agregado e anonimizado pelo servidor (LGPD art. 12):
+ * nenhum registro individual passa por aqui, e grupos com poucas pessoas vêm ocultos.
  */
-export const analyticsService = {
-  summary: (f: AnalyticsFilters) =>
-    simulate(() => {
-      const months = STAT_MONTHS.slice(-f.months);
-      const inScope = <T extends { month: string; municipality: string; category: ServiceCategory }>(x: T) =>
-        months.includes(x.month) &&
-        (f.municipality === 'Todos' || x.municipality === f.municipality) &&
-        (f.category === 'Todas' || x.category === f.category);
-
-      const records: AnonymizedRecord[] = [...seedAnonymizedRecords, ...anonymizedStore.all()].filter(inScope);
-      const reqs = requestAggregates.filter(inScope);
-
-      const totalRequests = reqs.reduce((a, r) => a + r.requests, 0);
-      const completed = records.filter((r) => r.outcome === 'Realizado').length;
-      const waits = records.filter((r) => r.outcome === 'Realizado').map((r) => r.waitDays);
-      const avgWait = waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : 0;
-
-      const monthly = months.map((m) => ({
-        month: m,
-        requests: reqs.filter((r) => r.month === m).reduce((a, r) => a + r.requests, 0),
-        completed: records.filter((r) => r.month === m && r.outcome === 'Realizado').length,
-      }));
-
-      const countBy = <K extends string>(items: AnonymizedRecord[], key: (r: AnonymizedRecord) => K | undefined) => {
-        const map = new Map<K, number>();
-        items.forEach((r) => {
-          const kk = key(r);
-          if (kk) map.set(kk, (map.get(kk) ?? 0) + 1);
-        });
-        return [...map.entries()].sort((a, b) => b[1] - a[1]).map(([label, count]) => bucket(label, count));
-      };
-
-      const byMunicipality = (() => {
-        const map = new Map<string, number>();
-        reqs.forEach((r) => map.set(r.municipality, (map.get(r.municipality) ?? 0) + r.requests));
-        return [...map.entries()].sort((a, b) => b[1] - a[1]).map(([label, count]) => bucket(label, count));
-      })();
-      const byService = (() => {
-        const map = new Map<string, number>();
-        reqs.forEach((r) => map.set(r.service, (map.get(r.service) ?? 0) + r.requests));
-        return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([label, count]) => bucket(label, count));
-      })();
-
-      const outcomes = countBy<Outcome>(records, (r) => r.outcome);
-      const evolution = countBy<Evolution>(records, (r) => (r.evolution && r.evolution !== 'Não se aplica' ? r.evolution : undefined));
-      const ageBands = countBy(records, (r) => r.ageBand);
-
-      return {
-        evaluations: records.length,
-        demoEvaluations: anonymizedStore.all().length,
-        totalRequests,
-        completed,
-        pending: Math.max(0, totalRequests - completed),
-        completionRate: totalRequests ? completed / totalRequests : 0,
-        avgWait,
-        monthly,
-        byMunicipality,
-        byService,
-        outcomes,
-        evolution,
-        ageBands,
-      };
-    }),
-};
-
-export type AnalyticsSummary = Awaited<ReturnType<typeof analyticsService.summary>>;
-
-/* ---------- Indicadores reais da API (GET /indicators/users) ---------- */
 
 export interface CountItem {
   group: string;
-  /** null quando o grupo foi suprimido por ser pequeno demais. */
-  count: number | null;
+  /** Ausente (ou null) quando o grupo foi ocultado por ter poucas pessoas. */
+  count?: number | null;
   suppressed: boolean;
 }
+
+/** Item pronto para os gráficos. */
+export interface Bucket {
+  label: string;
+  count: number;
+  /** true quando o grupo tem menos pessoas que o mínimo (k-anonimato). */
+  suppressed: boolean;
+}
+
+export type ServiceCategory = 'SAUDE_MENTAL' | 'ATENCAO_BASICA' | 'ESPECIALIDADES';
+
+export interface HealthFilters {
+  months: number;
+  /** '' = todos */
+  municipality: string;
+  /** '' = todas */
+  category: ServiceCategory | '';
+}
+
+export interface HealthIndicators {
+  period: { fromMonth: string; toMonth: string; months: number };
+  filters: { municipality?: string; category?: ServiceCategory };
+  summary: {
+    encounters: CountItem;
+    patientsAttended: CountItem;
+    referrals: CountItem;
+    referralsConcluded: CountItem;
+    referralsOpen: CountItem;
+    referralConclusionRate?: number | null;
+  };
+  monthly: { month: string; encounters: CountItem; referrals: CountItem }[];
+  encountersByCategory: CountItem[];
+  encountersByType: CountItem[];
+  encountersBySpecialty: CountItem[];
+  encountersByMunicipality: CountItem[];
+  referralsByStatus: CountItem[];
+  referralsByPriority: CountItem[];
+  patientsByAgeBand: CountItem[];
+  municipalities: string[];
+  minGroupSize: number;
+  generatedAt: string;
+}
+
+export const CATEGORY_LABEL: Record<ServiceCategory, string> = {
+  SAUDE_MENTAL: 'Saúde mental',
+  ATENCAO_BASICA: 'Atenção básica',
+  ESPECIALIDADES: 'Especialidades',
+};
+
+export const ENCOUNTER_TYPE_LABEL: Record<string, string> = {
+  CONSULTA: 'Consulta',
+  TELECONSULTA: 'Teleconsulta',
+  URGENCIA: 'Urgência',
+  INTERNACAO: 'Internação',
+  VISITA_DOMICILIAR: 'Visita domiciliar',
+  OUTRO: 'Outro',
+};
+
+export const REFERRAL_STATUS_LABEL: Record<string, string> = {
+  SOLICITADO: 'Solicitado',
+  AGENDADO: 'Agendado',
+  CONCLUIDO: 'Concluído',
+  CANCELADO: 'Cancelado',
+};
+
+export const PRIORITY_LABEL: Record<string, string> = {
+  ROTINA: 'Rotina',
+  PRIORITARIO: 'Prioritário',
+  URGENTE: 'Urgente',
+};
+
+export const AGE_BAND_LABEL: Record<string, string> = {
+  '0-11': '0 a 11 anos',
+  '12-17': '12 a 17 anos',
+  '18-29': '18 a 29 anos',
+  '30-39': '30 a 39 anos',
+  '40-59': '40 a 59 anos',
+  '60+': '60 anos ou mais',
+  NAO_INFORMADA: 'Não informada',
+};
+
+/** Número visível, ou null se oculto. */
+export const valueOf = (i: CountItem) => (i.suppressed || i.count == null ? null : i.count);
+
+/** Converte para o formato dos gráficos, com rótulos em português e na ordem pedida (se houver). */
+export function toBuckets(items: CountItem[], labels?: Record<string, string>, order?: string[]): Bucket[] {
+  const list = order ? order.map((k) => items.find((i) => i.group === k)).filter((i): i is CountItem => !!i) : items;
+  return list.map((i) => ({ label: labels?.[i.group] ?? i.group, count: valueOf(i) ?? 0, suppressed: i.suppressed }));
+}
+
+export const analyticsService = {
+  health: (f: HealthFilters) =>
+    http.get<HealthIndicators>('/indicators/health', {
+      months: f.months,
+      municipality: f.municipality || undefined,
+      category: f.category || undefined,
+    }),
+};
+
+/* ---------- Indicadores de contas (GET /indicators/users) ---------- */
+
 export interface UserIndicators {
   activeUsersByRole: CountItem[];
   newAccountsLast30Days: CountItem;

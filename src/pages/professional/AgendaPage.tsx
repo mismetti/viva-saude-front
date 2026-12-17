@@ -95,12 +95,12 @@ export function AgendaPage() {
 
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
           <section className="flex flex-col gap-3 rounded-xl bg-info-soft p-6">
-            <h2 className="text-lg font-bold text-info">Como sua avaliação vira estatística</h2>
+            <h2 className="text-lg font-bold text-info">Como os atendimentos viram estatística</h2>
             <ol className="flex list-decimal flex-col gap-2 pl-5 text-[15px] leading-relaxed">
-              <li>Você avalia a consulta logo após o atendimento.</li>
-              <li>O sistema remove nome, CPF, Cartão SUS, endereço e anotações clínicas.</li>
+              <li>Atendimentos e encaminhamentos que você registra no prontuário entram nas estatísticas.</li>
+              <li>A API remove nome, CPF, Cartão SUS, endereço, seu nome e as anotações clínicas.</li>
               <li>Idade vira faixa etária e a data vira mês.</li>
-              <li>Só grupos com {APP_CONFIG.privacy.minGroupSize} ou mais registros aparecem nos painéis.</li>
+              <li>Só grupos com {APP_CONFIG.privacy.minGroupSize} ou mais pessoas aparecem nos painéis.</li>
             </ol>
             <Link to="/estatisticas" className="font-bold text-info underline-offset-4 hover:underline">Ver estatísticas da rede</Link>
           </section>

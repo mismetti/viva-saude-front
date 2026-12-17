@@ -84,7 +84,7 @@ export function EvaluationFormPage() {
       const payload: EvaluationInput = realized ? form : { ...form, evolution: undefined, adherence: undefined, referral: undefined };
       const { record } = await professionalService.saveEvaluation(user.mockId, a.id, payload);
       setSaved(record);
-      toast.success('Avaliação salva.', `Registro anônimo ${record.anonId} enviado às estatísticas.`);
+      toast.success('Avaliação salva.', `Registro anônimo ${record.anonId} gerado (demonstração: ainda não vai para as estatísticas).`);
     } catch (e) {
       toast.error('Não foi possível salvar.', e instanceof Error ? e.message : undefined);
     } finally {
@@ -124,7 +124,7 @@ export function EvaluationFormPage() {
 
       {saved && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-brand-soft px-5 py-4 text-brand-strong">
-          <span className="flex items-center gap-3"><CheckCircle2 className="size-5" aria-hidden /><span><strong>Avaliação salva.</strong> Registro anônimo {saved.anonId} enviado às estatísticas.</span></span>
+          <span className="flex items-center gap-3"><CheckCircle2 className="size-5" aria-hidden /><span><strong>Avaliação salva.</strong> Registro anônimo {saved.anonId} gerado. Na demonstração ele ainda não vai para as estatísticas.</span></span>
           <Button onClick={() => navigate('/profissional/avaliacoes')}>Próxima pendente</Button>
         </div>
       )}
@@ -137,7 +137,7 @@ export function EvaluationFormPage() {
           <Card className="flex flex-col gap-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xl font-bold">Dados do atendimento</h2>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-info-soft px-3 py-1 text-[13px] font-bold text-info"><BarChart3 className="size-3.5" aria-hidden /> Entra nas estatísticas, anonimizado</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-info-soft px-3 py-1 text-[13px] font-bold text-info"><BarChart3 className="size-3.5" aria-hidden /> Demonstração: ainda fora das estatísticas</span>
             </div>
             {[
               ['O atendimento aconteceu?', <ChoiceGroup key="o" label="O atendimento aconteceu?" options={OUTCOMES} value={form.outcome} onChange={set('outcome')} tone="info" />],
@@ -184,7 +184,7 @@ export function EvaluationFormPage() {
         <aside aria-labelledby="prev" className="flex min-w-0 flex-[1_1_320px] flex-col gap-4 rounded-xl border-[1.5px] border-[#D5E1F0] bg-surface p-6 lg:sticky lg:top-24">
           <div>
             <h2 id="prev" className="text-lg font-bold text-info">Prévia do registro anônimo</h2>
-            <p className="text-sm text-muted">É exatamente isto que vai para as estatísticas.</p>
+            <p className="text-sm text-muted">É isto que iria para as estatísticas quando as avaliações estiverem na API.</p>
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[15px]">
             {preview.map(([k, v]) => (
