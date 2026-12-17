@@ -69,7 +69,8 @@ Contas de demonstração (perfil `local` do backend, senha `Demo@12345`): marina
 | Linha do tempo da Visão geral | **API**: `GET /patients/me/health-records` (últimos 4) |
 | Atendimentos, agenda e avaliações do profissional | Simulado |
 | Estatísticas de saúde (gráficos) | **API** (`GET /indicators/health`), só agregados anonimizados. Veja [Estatísticas](#estatísticas) |
-| Saúde mental (conteúdos), notificações, busca de páginas e unidades | Simulado (a busca de vacinas, medicamentos e exames usa a API) |
+| Saúde mental (conteúdos) | **Conteúdo oficial**: resumos em linguagem simples de páginas do Ministério da Saúde (gov.br/saude, Linhas de Cuidado e BVS), cada um com link para o texto completo e a data em que foi consultado (`data/official-contents.ts`). Ao revisar, confira se os links continuam no ar |
+| Notificações e busca de páginas | Simulado (a busca de vacinas, medicamentos, exames e unidades usa a API) |
 | Consentimentos e pedidos LGPD (art. 18) | Simulado |
 | Cartão SUS, tipo sanguíneo e unidade de referência na Visão geral | Simulado (complementa os usuários de demonstração pelo e-mail; o dado real fica em Meu cadastro) |
 | Importação de dados de sistemas externos | Ainda não existe |

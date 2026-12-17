@@ -3,7 +3,7 @@ import { normalize } from '@/utils/format';
 import { simulate } from './api';
 import { myRecords } from './my-records-service';
 import { networkService } from './network-service';
-import { mockContents } from '@/data/mock-contents';
+import { officialContents } from '@/data/official-contents';
 
 export interface SearchResult {
   id: string;
@@ -81,7 +81,7 @@ const localSearch = (query: string, role: Role) =>
       const hit = (...fields: string[]) => fields.some((f) => normalize(f).includes(q));
       const results: SearchResult[] = PAGES.filter((p) => p.roles.includes(role) && hit(p.title, p.subtitle));
 
-      mockContents.filter((c) => hit(c.title, c.category, c.description)).forEach((c) =>
+      officialContents.filter((c) => hit(c.title, c.category, c.description, c.sourceTitle)).forEach((c) =>
         results.push({ id: c.slug, title: c.title, subtitle: c.category, group: 'Saúde mental', href: `/saude-mental/${c.slug}` }));
       return results;
     });

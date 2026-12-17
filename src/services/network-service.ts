@@ -1,5 +1,5 @@
 import { mockHealthUnits } from '@/data/mock-health-units';
-import { mockContents } from '@/data/mock-contents';
+import { officialContents } from '@/data/official-contents';
 import type { MentalHealthContent, UnitType } from '@/types';
 import { simulate } from './api';
 import { http, type Page } from './http';
@@ -154,6 +154,6 @@ export const networkService = {
 };
 
 export const contentService = {
-  list: (): Promise<MentalHealthContent[]> => simulate(() => mockContents),
-  bySlug: (slug: string) => simulate(() => mockContents.find((c) => c.slug === slug) ?? null),
+  list: (): Promise<MentalHealthContent[]> => simulate(() => officialContents),
+  bySlug: (slug: string) => simulate(() => officialContents.find((c) => c.slug === slug) ?? null),
 };

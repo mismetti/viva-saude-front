@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, LifeBuoy } from 'lucide-react';
+import { ArrowLeft, ExternalLink, LifeBuoy } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingBlock } from '@/components/ui/feedback';
 import { Breadcrumbs } from '@/components/ui/page';
@@ -28,8 +28,8 @@ export function ContentPage() {
           <p className="text-[19px] leading-relaxed text-muted">{c.description}</p>
           <p className="flex flex-wrap gap-x-5 gap-y-1 border-y border-[#EEF2EF] py-3.5 text-sm text-muted">
             <span>{c.readMinutes} min de leitura</span>
-            <span>Atualizado em {formatDate(c.updatedAt)}</span>
-            <span>Fonte: {c.source}</span>
+            <span>Fonte: {c.publisher}</span>
+            {c.sourceUpdatedAt && <span>Página oficial atualizada em {formatDate(c.sourceUpdatedAt)}</span>}
           </p>
           {c.sections.map((s) => (
             <section key={s.heading} className="flex flex-col gap-2">
@@ -37,6 +37,16 @@ export function ContentPage() {
               <p className="text-[17px] leading-[1.7]">{s.body}</p>
             </section>
           ))}
+          <div className="flex flex-col gap-2 rounded-lg bg-[#F4F7F5] p-4 text-[15px]">
+            <p>
+              Este é um resumo, em linguagem simples, do conteúdo oficial <strong>{c.sourceTitle}</strong>, do {c.publisher}. Consultado em{' '}
+              {formatDate(c.consultedAt)}.
+            </p>
+            <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 self-start font-bold text-brand-strong hover:underline">
+              Ler o texto completo no site oficial <ExternalLink className="size-4" aria-hidden />
+              <span className="sr-only">(abre em nova aba)</span>
+            </a>
+          </div>
           <ButtonLink to="/saude-mental" variant="ghost" className="self-start" icon={<ArrowLeft className="size-[18px]" aria-hidden />}>
             Voltar à biblioteca
           </ButtonLink>

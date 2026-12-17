@@ -123,8 +123,16 @@ export interface MentalHealthContent {
   title: string;
   description: string;
   readMinutes: number;
-  source: string;
-  updatedAt: string;
+  /** Órgão que publicou o texto original. */
+  publisher: string;
+  /** Título da página oficial. */
+  sourceTitle: string;
+  sourceUrl: string;
+  /** "Atualizado em" da página oficial, quando ela informa. */
+  sourceUpdatedAt?: string;
+  /** Quando o texto oficial foi lido para escrever o resumo. */
+  consultedAt: string;
+  /** Resumo em linguagem simples, feito a partir do texto oficial. */
   sections: { heading: string; body: string }[];
 }
 
