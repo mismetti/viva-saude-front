@@ -1,0 +1,122 @@
+@import 'tailwindcss';
+
+/*
+ * VIVA+ Saúde — design tokens
+ * Direção: Minimalism & Swiss + Accessible & Ethical (UI UX Pro Max)
+ * Paleta brasileira contemporânea. Todos os pares texto/fundo usados passam WCAG AA.
+ */
+@theme {
+  --font-sans: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Atkinson Hyperlegible', system-ui, sans-serif;
+
+  /* Marca */
+  --color-brand: #168447;          /* Verde Brasil — ações primárias, navegação */
+  --color-brand-strong: #105C35;   /* Verde escuro — hover, menus, texto verde */
+  --color-brand-soft: #E7F4EC;     /* Verde suave — fundos de destaque */
+  --color-info: #1D4E89;           /* Azul Brasil — institucional, gráficos */
+  --color-info-strong: #163C6A;
+  --color-info-soft: #EAF1FA;
+  --color-highlight: #FFDF00;      /* Amarelo Brasil — destaques pontuais (nunca texto) */
+  --color-highlight-soft: #FFF7D6;
+
+  /* Neutros */
+  --color-canvas: #F7F9F7;
+  --color-surface: #FFFFFF;
+  --color-ink: #202A24;
+  --color-muted: #5E6862;          /* #68736C escurecido para manter AA em fundos suaves */
+  --color-line: #E3E9E5;
+  --color-line-strong: #B9C4BD;
+
+  /* Estados */
+  --color-success: #168447;
+  --color-success-soft: #E7F4EC;
+  --color-warning: #8A5A00;
+  --color-warning-soft: #FFF4DD;
+  --color-danger: #B42332;
+  --color-danger-strong: #8F1B27;
+  --color-danger-soft: #FDECEE;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  --shadow-soft: 0 1px 2px rgb(16 92 53 / 0.04), 0 4px 16px rgb(16 92 53 / 0.04);
+  --shadow-pop: 0 12px 40px rgb(32 42 36 / 0.16);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display tracking-tight text-ink;
+  }
+  ::selection {
+    background: #ffdf00;
+    color: #202a24;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  /* Em superfícies verdes escuras o foco vira amarelo para manter contraste */
+  .on-dark :focus-visible {
+    outline-color: var(--color-highlight);
+  }
+  button, [role='button'], a, select, summary, label[for] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer utilities {
+  .sr-only-focusable:not(:focus) {
+    @apply sr-only;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.98); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes shimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+.animate-fade-in { animation: fade-in 220ms ease-out both; }
+.animate-overlay-in { animation: overlay-in 180ms ease-out both; }
+.animate-dialog-in { animation: dialog-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.skeleton {
+  background: linear-gradient(90deg, #eef2ef 0px, #f6f8f6 120px, #eef2ef 240px);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
