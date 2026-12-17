@@ -37,7 +37,7 @@ Em desenvolvimento não há CORS: o navegador fala só com `localhost:5173`. Se 
 
 Perfis da API → telas: `PACIENTE` → paciente, `PROFISSIONAL_SAUDE` → profissional, `GESTOR` → gestor, `ADMIN` → admin (indicadores, Rede SUS e ajuda). A checagem de perfil nas rotas é só navegação; quem autoriza é a API.
 
-Contas de demonstração (perfil `local` do backend, senha `Demo@12345`): marina.alves@exemplo.com (paciente), ana.ribeiro@exemplo.gov.br (profissional), roberto.campos@exemplo.gov.br (gestor), camila.souza@exemplo.gov.br (admin). A tela de login também tem **Criar conta** (sempre paciente) e **Esqueci a senha** (o código aparece em `GET /api/v1/dev/mailbox?email=` no perfil local).
+Contas de demonstração (perfil `local` do backend, senha `Demo@12345`): marina.alves@exemplo.com (paciente), ana.ribeiro@exemplo.gov.br e carlos.mendes@exemplo.gov.br (profissionais), roberto.campos@exemplo.gov.br (gestor), camila.souza@exemplo.gov.br (admin). A tela de login também tem **Criar conta** (sempre paciente) e **Esqueci a senha** (o código aparece em `GET /api/v1/dev/mailbox?email=` no perfil local).
 
 ## O que é real e o que segue simulado
 
@@ -52,6 +52,7 @@ Contas de demonstração (perfil `local` do backend, senha `Demo@12345`): marina
 | Profissional › Pacientes que autorizaram você | **API** (`GET /patients`); o prontuário de cada paciente também vem da API |
 | Profissional › Avaliar consulta | Agenda simulada; ao abrir, confere a autorização na API e lê `GET /patients/{id}/summary` (fica na auditoria e aparece para o paciente) |
 | Estatísticas › Contas na plataforma (gestor/admin) | **API** (`GET /indicators/users`) |
+| Gestão › Pacientes: pacientes ativos, quem os atende e transferência entre profissionais (gestor/admin) | **API** (`/care-access/patients`, `/care-access/professionals`, `POST /care-access/transfers`) |
 | Telas de Medicamentos, Vacinação, Exames e a Visão geral | Simulado (ainda não ligadas ao prontuário da API) |
 | Atendimentos, agenda e avaliações do profissional | Simulado |
 | Estatísticas de saúde (gráficos) | Simulado |
@@ -92,6 +93,7 @@ Para recomeçar a demonstração: menu **Configurações › Restaurar dados de 
 | Primeiro acesso | Aviso em linguagem simples; autorizações opcionais separadas, desmarcadas e que não condicionam o uso (arts. 8º e 9º) |
 | Privacidade e dados | Finalidades e bases legais; consentimentos revogáveis; direitos do art. 18 (cópia, correção, compartilhamento, anonimização, eliminação); registro de acessos; encarregado (art. 41); compromissos de segurança e incidentes (arts. 46 e 48) |
 | Área do profissional | Só pacientes sob seus cuidados (art. 11, II, f); cada acesso fica registrado e visível ao paciente |
+| Gestão › Pacientes | Só nome e idade do paciente, nunca CPF ou dado de saúde (necessidade, art. 6º, III); cada transferência exige motivo, fica na auditoria e aparece para o paciente |
 | Estatísticas | Apenas dados anonimizados (art. 12) e agregados; nota sobre pesquisa com dados pseudonimizados (art. 13) |
 | Registros do paciente | Sempre marcados “Informado por você”, nunca como oficiais |
 | Fontes tipográficas | Servidas pelo próprio app (`@fontsource`), sem requisições a terceiros |

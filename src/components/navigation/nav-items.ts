@@ -75,6 +75,7 @@ export const NAV_BY_ROLE: Record<Role, NavSection[]> = {
       title: 'Gestão da rede',
       items: [
         { to: '/estatisticas', label: 'Estatísticas', icon: ChartColumn },
+        { to: '/gestao/pacientes', label: 'Pacientes', icon: UsersRound },
         { to: '/rede-sus', label: 'Rede SUS', icon: MapPin },
       ],
     },
@@ -84,6 +85,7 @@ export const NAV_BY_ROLE: Record<Role, NavSection[]> = {
       title: 'Administração',
       items: [
         { to: '/estatisticas', label: 'Indicadores', icon: ChartColumn },
+        { to: '/gestao/pacientes', label: 'Pacientes', icon: UsersRound },
         { to: '/rede-sus', label: 'Rede SUS', icon: MapPin },
         { to: '/ajuda', label: 'Ajuda em crises', icon: LifeBuoy },
       ],
