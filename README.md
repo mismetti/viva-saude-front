@@ -2,7 +2,7 @@
 
 Protótipo navegável de uma plataforma digital de saúde pública brasileira, com foco em saúde mental, organização de atendimentos e histórico pessoal de saúde.
 
-> **Integrado à API VIVA+ Saúde (Java/Spring).** Login, sessão, Rede SUS, ajuda em crises, registro de acessos, autorizações de atendimento e indicadores de contas vêm do backend. Os módulos que a API ainda não tem continuam simulados no `localStorage` (lista abaixo).
+> **Integrado à API VIVA+ Saúde (Java/Spring).** Login, sessão, prontuário longitudinal, Meu cadastro, Rede SUS, ajuda em crises, registro de acessos, autorizações de atendimento e indicadores de contas vêm do backend. Os módulos que a API ainda não tem continuam simulados no `localStorage` (lista abaixo).
 
 ## Como rodar
 
@@ -46,22 +46,37 @@ Contas de demonstração (perfil `local` do backend, senha `Demo@12345`): marina
 | Login, cadastro, recuperação de senha, sessão, sair | **API** (`/auth/*`, `/users/me`) |
 | Rede SUS (lista, filtros, mapa) | **API** (`GET /health-units`); o mapa usa latitude/longitude |
 | Ajuda em crises | **API** (`/crisis/contacts`, `/crisis/guidance`), com cópia local se a API cair |
+| Histórico de saúde (prontuário longitudinal) | **API** (`/patients/{me ou id}/health-records` e uma rota por categoria). Veja [Prontuário](#prontuário) |
+| Meu cadastro (CNS, endereço, contato de emergência, unidade) | **API** (`GET/PUT /patients/me/profile`) |
 | Privacidade › Quem acessou seus dados | **API** (`GET /privacy/me/access-log`) |
-| Profissional › Pacientes que autorizaram você | **API** (`GET /patients`) |
+| Profissional › Pacientes que autorizaram você | **API** (`GET /patients`); o prontuário de cada paciente também vem da API |
 | Profissional › Avaliar consulta | Agenda simulada; ao abrir, confere a autorização na API e lê `GET /patients/{id}/summary` (fica na auditoria e aparece para o paciente) |
 | Estatísticas › Contas na plataforma (gestor/admin) | **API** (`GET /indicators/users`) |
-| Histórico, medicamentos, vacinação, exames, documentos | Simulado (API ainda não tem os módulos) |
+| Telas de Medicamentos, Vacinação, Exames e a Visão geral | Simulado (ainda não ligadas ao prontuário da API) |
 | Atendimentos, agenda e avaliações do profissional | Simulado |
 | Estatísticas de saúde (gráficos) | Simulado |
 | Saúde mental (conteúdos), notificações, busca | Simulado |
 | Consentimentos e pedidos LGPD (art. 18) | Simulado |
-| Cartão SUS, tipo sanguíneo, alergias, unidade de referência | Simulado (complementa os usuários de demonstração pelo e-mail) |
+| Cartão SUS, tipo sanguíneo e unidade de referência na Visão geral | Simulado (complementa os usuários de demonstração pelo e-mail; o dado real fica em Meu cadastro) |
+| Importação de dados de sistemas externos | Ainda não existe |
 
 Os dados simulados de cada pessoa usam a chave `user.mockId`: para os usuários de demonstração é o perfil fictício antigo (ex.: Marina → `u-pac-1`); para contas novas é o próprio id da API, então começam vazias.
 
 **Estatísticas não aparecem para o paciente** — nem no menu nem pela URL (`/estatisticas` mostra "acesso restrito").
 
 Para recomeçar a demonstração: menu **Configurações › Restaurar dados de exemplo**.
+
+## Prontuário
+
+`src/services/prontuario-service.ts` fala com a API; as telas estão em `src/pages/health-record/`. `patient` é `me` para o próprio paciente ou o id do paciente para o profissional autorizado; quem decide o acesso é sempre a API.
+
+- **10 categorias:** condição, alergia, medicamento, vacina, exame, atendimento, procedimento, encaminhamento, documento e observação. Medicamentos se dividem em prescrito, dispensado, administrado e declarado.
+- **Cada registro** guarda origem (paciente, profissional, unidade ou sistema externo), responsável, datas (com precisão de dia, mês ou ano) e situação de verificação.
+- **Histórico** com abas por categoria, filtros e paginação (`GET /health-records`).
+- **Corrigir:** só quem registrou pode, sempre com motivo (`PUT`). A versão anterior fica guardada e aparece em **Ver alterações** (`/health-records/{id}/revisions`).
+- **Excluir:** exclusão lógica, com motivo (`POST /health-records/{id}/deletion`). O paciente vê os seus em **Registros excluídos**.
+- **Documentos:** envio por `multipart` (`POST /documents`) e download por `/documents/{id}/content`. O envio pela tela ainda não foi testado no navegador.
+- **Profissional:** o menu **Pacientes** abre o prontuário dos pacientes que o autorizaram.
 
 ## Fluxo das estatísticas
 
@@ -103,7 +118,7 @@ src/
   hooks/       useAsync · useDocumentTitle
   pages/       uma pasta por área
   routes/      rotas e guardas por perfil
-  services/    http.ts (cliente da API) + serviços reais e simulados
+  services/    http.ts (cliente da API), prontuario-service.ts + demais serviços reais e simulados
   types/       entidades
   utils/       formatação e anonimização
 ```
