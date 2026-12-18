@@ -152,9 +152,9 @@ Usa `HashRouter` para funcionar em qualquer hospedagem estática sem configurar 
 
 ## Hospedagem na HostGator
 
-A hospedagem compartilhada da HostGator serve só arquivos estáticos. O site fica lá, e a API fica no **Fly.io** (`https://viva-saude-api.fly.dev`, definido em `.env.hostgator`), com o banco no Neon.
+A hospedagem compartilhada da HostGator serve só arquivos estáticos. O site fica lá, e a API fica no **Google Cloud Run** (`https://viva-saude-api-109449070267.southamerica-east1.run.app`, definido em `.env.hostgator`), com o banco no Neon.
 
-1. **API.** No Fly, defina `CORS_ALLOWED_ORIGINS` com o endereço exato do site, por exemplo `https://vivasaude.seudominio.com.br`, sem barra no final. Sem isso, o navegador bloqueia as chamadas.
+1. **API.** Na API, defina `CORS_ALLOWED_ORIGINS` (no Cloud Run, pelo `deploy/cloudrun/deploy.sh`) com o endereço exato do site, por exemplo `https://vivasaude.seudominio.com.br`, sem barra no final. Sem isso, o navegador bloqueia as chamadas.
 2. **Build.**
    ```bash
    npm ci
