@@ -149,3 +149,27 @@ src/
 O nome do produto está centralizado em `src/config/app.ts` (`APP_CONFIG.name`).
 
 Usa `HashRouter` para funcionar em qualquer hospedagem estática sem configurar o servidor.
+
+## Hospedagem na HostGator
+
+A hospedagem compartilhada da HostGator serve só arquivos estáticos: Apache, sem Docker e sem Java. Por isso o site fica na HostGator, e a API e o banco ficam em outro servidor, com o `docker-compose.prod.yml` da API.
+
+1. **Endereços.** Use subdomínios do **mesmo domínio**, porque o cookie de login é `SameSite=Strict`. Por exemplo:
+   - `vivasaude.seudominio.com.br` para o site, na HostGator;
+   - `api.vivasaude.seudominio.com.br` para a API, com HTTPS.
+2. **API.** Configure `PUBLIC_URL` / `CORS_ALLOWED_ORIGINS` com o endereço do site.
+3. **Build.**
+   ```bash
+   cp .env.hostgator.example .env.hostgator.local   # coloque o endereço da API em VITE_API_URL
+   npm ci
+   npm run build:hostgator
+   ```
+   O build falha se `VITE_API_URL` não estiver definido com `https://`. As contas de demonstração ficam escondidas.
+4. **Envio.** No cPanel, abra o **Gerenciador de Arquivos**. Envie **todo o conteúdo** de `dist/` para a pasta do domínio, por exemplo `public_html/`, **incluindo o `.htaccess`**, que é um arquivo oculto. O jeito mais simples é compactar `dist/` em `.zip`, enviar e extrair lá.
+5. **HTTPS.** No cPanel, ative o SSL gratuito (AutoSSL / Let's Encrypt) para o domínio.
+
+O `.htaccess` gerado faz quatro coisas:
+- força HTTPS;
+- aplica os cabeçalhos de segurança, com a CSP liberando só a API configurada;
+- define o cache (o `index.html` é sempre revalidado, e os arquivos em `assets/` ficam em cache por 1 ano);
+- ativa a compressão.

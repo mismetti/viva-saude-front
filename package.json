@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:hostgator": "tsc -b && vite build --mode hostgator",
     "preview": "vite preview",
     "typecheck": "tsc -b"
   },
