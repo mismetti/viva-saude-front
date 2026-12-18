@@ -152,24 +152,20 @@ Usa `HashRouter` para funcionar em qualquer hospedagem estática sem configurar 
 
 ## Hospedagem na HostGator
 
-A hospedagem compartilhada da HostGator serve só arquivos estáticos: Apache, sem Docker e sem Java. Por isso o site fica na HostGator, e a API e o banco ficam em outro servidor, com o `docker-compose.prod.yml` da API.
+A hospedagem compartilhada da HostGator serve só arquivos estáticos. O site fica lá, e a API fica no **Fly.io** (`https://viva-saude-api.fly.dev`, definido em `.env.hostgator`), com o banco no Neon.
 
-1. **Endereços.** Use subdomínios do **mesmo domínio**, porque o cookie de login é `SameSite=Strict`. Por exemplo:
-   - `vivasaude.seudominio.com.br` para o site, na HostGator;
-   - `api.vivasaude.seudominio.com.br` para a API, com HTTPS.
-2. **API.** Configure `PUBLIC_URL` / `CORS_ALLOWED_ORIGINS` com o endereço do site.
-3. **Build.**
+1. **API.** No Fly, defina `CORS_ALLOWED_ORIGINS` com o endereço exato do site, por exemplo `https://vivasaude.seudominio.com.br`, sem barra no final. Sem isso, o navegador bloqueia as chamadas.
+2. **Build.**
    ```bash
-   cp .env.hostgator.example .env.hostgator.local   # coloque o endereço da API em VITE_API_URL
    npm ci
    npm run build:hostgator
    ```
-   O build falha se `VITE_API_URL` não estiver definido com `https://`. As contas de demonstração ficam escondidas.
-4. **Envio.** No cPanel, abra o **Gerenciador de Arquivos**. Envie **todo o conteúdo** de `dist/` para a pasta do domínio, por exemplo `public_html/`, **incluindo o `.htaccess`**, que é um arquivo oculto. O jeito mais simples é compactar `dist/` em `.zip`, enviar e extrair lá.
-5. **HTTPS.** No cPanel, ative o SSL gratuito (AutoSSL / Let's Encrypt) para o domínio.
+   As contas de demonstração ficam escondidas. Se a API mudar de endereço (por exemplo, para um domínio próprio), crie `.env.hostgator.local` a partir de `.env.hostgator.example`.
+3. **Envio.** No cPanel, abra o **Gerenciador de Arquivos** e envie **o conteúdo** de `dist/` direto na pasta do domínio, por exemplo `public_html/`. O `index.html` fica na raiz dessa pasta, não dentro de `dist/`. Inclua o `.htaccess`, que é um arquivo oculto. Pastas precisam de permissão 755, e arquivos, de 644.
+4. **HTTPS.** No cPanel, ative o SSL gratuito (AutoSSL / Let's Encrypt).
 
 O `.htaccess` gerado faz quatro coisas:
 - força HTTPS;
 - aplica os cabeçalhos de segurança, com a CSP liberando só a API configurada;
-- define o cache (o `index.html` é sempre revalidado, e os arquivos em `assets/` ficam em cache por 1 ano);
+- define o cache;
 - ativa a compressão.
