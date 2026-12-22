@@ -26,7 +26,7 @@ export function CareTeamPage() {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<CareTeamPatient | null>(null);
   const [editing, setEditing] = useState<CareTeamPatient | null>(null);
-  // Só a gestão altera dados de contato; o admin continua só com as transferências.
+  // Página só da gestão (a rota recusa os outros perfis).
   const canEditRegistration = useAuth().user?.role === 'gestor';
 
   // Espera a pessoa parar de digitar antes de buscar.

@@ -77,7 +77,7 @@ export const router = createHashRouter([
       { path: '/profissional/pacientes/:patientId', element: pro(<PatientRecordPage />) },
       { path: '/profissional/avaliacoes', element: pro(<EvaluationsPage />) },
       { path: '/profissional/avaliacoes/:appointmentId', element: pro(<EvaluationFormPage />) },
-      { path: '/gestao/pacientes', element: <RequireRole roles={['gestor', 'admin']}><CareTeamPage /></RequireRole> },
+      { path: '/gestao/pacientes', element: <RequireRole roles={['gestor']}><CareTeamPage /></RequireRole> },
       { path: '/estatisticas', element: <RequireRole roles={['profissional', 'gestor', 'admin']}><Suspense fallback={<LoadingBlock label="Carregando estatísticas" />}><AnalyticsPage /></Suspense></RequireRole> },
       { path: '*', element: <NotFoundPage /> },
     ],

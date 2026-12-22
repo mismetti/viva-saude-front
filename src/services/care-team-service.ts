@@ -1,7 +1,7 @@
 import { http, type Page } from './http';
 
 /**
- * Gestão de quem atende quem (API real, perfis gestor e admin).
+ * Gestão de quem atende quem (API real, só perfil gestor).
  * A API devolve só nome e idade do paciente: nenhum CPF e nenhum dado de saúde.
  */
 
