@@ -1,6 +1,56 @@
-# VIVA+ Saúde — protótipo front-end
+# VIVA+ Saúde
 
-Protótipo navegável de uma plataforma digital de saúde pública brasileira, com foco em saúde mental, organização de atendimentos e histórico pessoal de saúde.
+O VIVA+ Saúde imagina como seria um serviço que facilita o acesso à saúde pública. Ele reúne num só lugar as informações de saúde de cada pessoa: condições, exames, alergias, medicações, vacinas, atendimentos, procedimentos, encaminhamentos, documentos e observações clínicas. Tudo foi pensado a partir de um ponto muito ignorado e muito importante: a **LGPD** (Lei Geral de Proteção de Dados).
+
+O app também cuida de algo que a sociedade costuma deixar de lado, a **saúde mental**: tem abas de ajuda imediata e um design simples, pronto para ser usado num momento de crise.
+
+Este repositório é o front-end (React). A API fica em [viva-saude-api](https://github.com/mismetti/viva-saude-api).
+
+## Sobre o projeto
+
+### Um histórico só, com a origem de cada informação
+
+A ideia é unificar os dados. A pessoa pode registrar a própria rotina e, por exemplo, ter todas as medicações num só lugar, mesmo que não tenha passado por um médico do SUS. Cada registro mostra de onde veio:
+
+| Selo | Quem registrou |
+|---|---|
+| **Informado por você** | O próprio paciente |
+| **Registrado por profissional** | Um profissional de saúde |
+| **Fonte oficial** | Um sistema do SUS. A integração com os sistemas do SUS ainda não existe; o selo aparece nos registros das [contas de demonstração](#autenticação) |
+
+O profissional pode avaliar se o que está no prontuário é verdadeiro e, se não for, marcar o registro como **Não verificado**. Ele não pode excluir: só quem fez o registro tem essa permissão. Cada registro tem um histórico de alterações, que o profissional consegue consultar.
+
+### Perfis
+
+São quatro perfis. Só o paciente se cadastra pela plataforma; os outros ainda não têm tela de cadastro e, por enquanto, são usados com as [contas de demonstração](#autenticação).
+
+**Paciente**
+
+- **Visão geral:** principais informações de saúde e botões rápidos para crises, em vermelho, para chamar atenção.
+- **Meu histórico de saúde:** tudo sobre a saúde da pessoa, em detalhe, com busca paginada (útil para quem tem muitos registros). O paciente também registra as próprias condições.
+- **Meu cadastro:** atualização dos dados de contato.
+- **Medicamentos:** todas as medicações juntas, com filtro pela situação do remédio.
+- **Vacinas:** as principais ficam destacadas em campos pré-definidos, e é possível adicionar vacinas com outros nomes.
+- **Exames:** o paciente envia os próprios exames, que ficam no seu histórico. Os arquivos vão para um bucket do Google Cloud. Com o histórico de exames, o profissional autorizado pelo paciente consegue compará-los e entender melhor a evolução da saúde e o estilo de vida da pessoa.
+- **Atendimentos:** demonstração de como seria ter os atendimentos do SUS num app fácil de usar. Inclui a ideia de um botão que manda uma mensagem pronta para a UBS do paciente, com assunto, tipo de serviço e queixas. A equipe da unidade evita uma conversa longa e a consulta sai mais rápido.
+- **Rede SUS:** encontra a unidade pública de saúde mais próxima, com dados do CNES (API oficial do Ministério da Saúde), filtros e busca pela localização do aparelho.
+- **Saúde mental:** resumos de artigos publicados pelo Ministério da Saúde.
+- **Ajuda em crises:** telefones públicos úteis, num layout de leitura fácil.
+- **Privacidade e dados:** mostra quando um profissional acessou o prontuário e como os dados são usados. A pessoa pode apagar o que ela mesma registrou; o que um profissional ou a gestão registrou fica.
+
+**Profissional de saúde:** tela enxuta. Acessa o prontuário apenas dos próprios pacientes e avalia consultas. As avaliações servem para gerar estatísticas anônimas que ajudam a administração a melhorar o sistema de saúde.
+
+**Gestor:** faz o papel da administração local de uma UBS ou hospital. Define qual profissional atende cada paciente, para que os profissionais não tenham mais acesso do que precisam.
+
+**Admin:** pensado como um órgão fiscalizador do estado. Vê só as estatísticas da rede, por município e tipo de serviço, para decidir como remanejar recursos entre unidades. Não vê pacientes.
+
+### Decisões e diferenciais
+
+- **Monolito.** O prazo era curto. Numa próxima etapa, eu separaria em serviços menores, para ganhar tempo de resposta, resiliência e escalabilidade.
+- **Banco relacional.** A maior parte dos dados de um prontuário precisa ser guardada de forma estruturada e persistente.
+- **IA no desenvolvimento.** Usei IA, sempre com atenção à qualidade técnica do back-end, que é minha área mais forte.
+- **Fontes confiáveis.** Só fontes oficiais e APIs oficiais (Ministério da Saúde, CNES, IBGE).
+- **Proteção de dados como prioridade.** Acredito que este é o maior diferencial da aplicação. Vazamento de dados e falta de consentimento são problemas reais para quem vive no Brasil, e sistemas públicos vazam dados com frequência. Muitas vezes o vazamento vem de quem tem acesso demais num sistema público de consulta. Aqui o paciente escolhe manter ou não seus dados, cada profissional só vê os próprios pacientes, e o paciente vê cada acesso ao seu prontuário. Isso desencoraja consultas indevidas e ajuda em possíveis denúncias de violação da LGPD.
 
 > **Integrado à API VIVA+ Saúde (Java/Spring).** Login, sessão, prontuário longitudinal, Meu cadastro, Rede SUS, ajuda em crises, registro de acessos, autorizações de atendimento e indicadores de contas vêm do backend. Os módulos que a API ainda não tem continuam simulados no `localStorage` (lista abaixo).
 
